@@ -149,6 +149,12 @@ main {
   transform: scale(0.96);
 }
 
+.lang-btn {
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.02em;
+}
+
 .icon-btn-sm {
   width: 36px;
   height: 36px;
@@ -700,6 +706,11 @@ main {
   text-overflow: ellipsis;
   unicode-bidi: plaintext;
   text-align: right;
+}
+
+[dir="ltr"] .tx-note,
+[dir="ltr"] .acct-card-name {
+  text-align: left;
 }
 
 .tx-meta {

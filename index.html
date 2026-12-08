@@ -12,6 +12,9 @@
         var pref = localStorage.getItem('masrofi.theme') || 'auto';
         var dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        var lang = localStorage.getItem('masrofi.lang') === 'en' ? 'en' : 'ar';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
       } catch (e) {
         document.documentElement.setAttribute('data-theme', 'light');
       }
@@ -33,14 +36,15 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-img" src="icons/icon-192.png" alt="شعار مصروفي" width="36" height="36" />
+        <img class="brand-img" src="icons/icon-192.png" alt="Masrofi logo" width="36" height="36" />
         <div class="brand-text">
-          <h1 class="brand-name">مصروفي</h1>
-          <span class="brand-sub" id="headerSub">ملخص الشهر</span>
+          <h1 class="brand-name" data-i18n="appName">مصروفي</h1>
+          <span class="brand-sub" id="headerSub" data-i18n="headerSubDefault">ملخص الشهر</span>
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل المظهر">
+        <button class="icon-btn lang-btn" id="langToggleBtn" type="button" data-i18n="toggleLangBtn" data-i18n-aria="toggleLangAria" aria-label="التبديل إلى الإنجليزية">EN</button>
+        <button class="icon-btn" id="themeToggleBtn" type="button" data-i18n-aria="toggleThemeAria" aria-label="تبديل المظهر">
           <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
@@ -49,7 +53,7 @@
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
           </svg>
         </button>
-        <button class="icon-btn" id="settingsBtn" type="button" aria-label="الإعدادات">
+        <button class="icon-btn" id="settingsBtn" type="button" data-i18n-aria="settingsAria" aria-label="الإعدادات">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
             <circle cx="12" cy="12" r="3"></circle>
@@ -59,15 +63,15 @@
     </header>
 
     <main id="main">
-      <!-- ===== الرئيسية ===== -->
-      <section id="viewHome" aria-label="الرئيسية">
-        <section id="hero" aria-label="ملخص الرصيد"></section>
+      <!-- ===== الرئيسية / Home ===== -->
+      <section id="viewHome" aria-label="Home">
+        <section id="hero" aria-label="Balance Summary"></section>
 
-        <section id="smartBarSection" class="smart-bar-section" aria-label="تسجيل سريع بالكتابة أو الصوت">
+        <section id="smartBarSection" class="smart-bar-section" aria-label="Smart Entry">
           <form id="smartForm" class="smart-card" novalidate>
             <div class="smart-row">
-              <input id="smartInput" class="smart-input" type="text" dir="auto" placeholder="اكتب مصروفك أو الصق رسالة البنك..." autocomplete="off" />
-              <button type="button" id="smartMicBtn" class="smart-mic" aria-label="تسجيل بالصوت">
+              <input id="smartInput" class="smart-input" type="text" dir="auto" data-i18n-placeholder="smartPlaceholder" placeholder="اكتب مصروفك أو الصق رسالة البنك..." autocomplete="off" />
+              <button type="button" id="smartMicBtn" class="smart-mic" data-i18n-aria="smartMicAria" aria-label="تسجيل بالصوت">
                 <svg class="mic-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
                   <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
@@ -78,7 +82,7 @@
                 </svg>
                 <span id="smartRecTimer" class="smart-rec-timer num" hidden>0:00</span>
               </button>
-              <button type="submit" id="smartSendBtn" class="smart-send" aria-label="تحليل وتسجيل">
+              <button type="submit" id="smartSendBtn" class="smart-send" data-i18n-aria="smartSendAria" aria-label="تحليل وتسجيل">
                 <svg class="send-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m5 12 7-7 7 7"></path>
                   <path d="M12 19V5"></path>
@@ -87,28 +91,28 @@
               </button>
             </div>
             <div id="smartSetupHint" class="smart-hint">
-              <span>اربط مفتاح Groq المجاني للتسجيل بالصوت ورسائل البنك</span>
-              <button type="button" class="link-btn" id="smartSetupBtn">إعداد الآن</button>
+              <span data-i18n="smartSetupHint">اربط مفتاح Groq المجاني للتسجيل بالصوت ورسائل البنك</span>
+              <button type="button" class="link-btn" id="smartSetupBtn" data-i18n="smartSetupBtn">إعداد الآن</button>
             </div>
           </form>
         </section>
 
-        <section id="homeAccounts" aria-label="الحسابات الأساسية"></section>
+        <section id="homeAccounts" aria-label="Primary Accounts"></section>
         <div id="salaryBanner"></div>
-        <section id="spendingBreakdown" aria-label="توزيع المصاريف" hidden></section>
+        <section id="spendingBreakdown" aria-label="Spending Breakdown" hidden></section>
 
-        <section class="tx-section" aria-label="المعاملات">
+        <section class="tx-section" aria-label="Transactions">
           <div class="section-head">
             <div class="section-title-group">
-              <h2>المعاملات</h2>
+              <h2 data-i18n="txTitle">المعاملات</h2>
               <span id="txCount" class="badge num" hidden></span>
             </div>
             <div class="section-controls">
-              <div class="seg-mini" role="group" aria-label="نطاق العرض">
-                <button type="button" class="seg-btn active" data-scope="cycle">الدورة الحالية</button>
-                <button type="button" class="seg-btn" data-scope="all">الكل</button>
+              <div class="seg-mini" role="group">
+                <button type="button" class="seg-btn active" data-scope="cycle" data-i18n="scopeCycle">الدورة الحالية</button>
+                <button type="button" class="seg-btn" data-scope="all" data-i18n="scopeAll">الكل</button>
               </div>
-              <button type="button" class="icon-btn-sm" id="toggleSearchBtn" aria-label="بحث في المعاملات" hidden>
+              <button type="button" class="icon-btn-sm" id="toggleSearchBtn" data-i18n-aria="searchAria" aria-label="بحث في المعاملات" hidden>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
                   <path d="m21 21-4.3-4.3"></path>
@@ -122,8 +126,8 @@
               <circle cx="11" cy="11" r="8"></circle>
               <path d="m21 21-4.3-4.3"></path>
             </svg>
-            <input id="searchInput" type="search" placeholder="ابحث بالوصف عربي أو English..." autocomplete="off" dir="auto" />
-            <button type="button" id="clearSearchBtn" class="clear-search" aria-label="مسح البحث" hidden>
+            <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث بالوصف عربي أو English..." autocomplete="off" dir="auto" />
+            <button type="button" id="clearSearchBtn" class="clear-search" data-i18n-aria="clearSearchAria" aria-label="مسح البحث" hidden>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12"></path>
               </svg>
@@ -135,11 +139,11 @@
         </section>
       </section>
 
-      <!-- ===== الحسابات ===== -->
-      <section id="viewAccounts" aria-label="إدارة الحسابات" hidden>
+      <!-- ===== الحسابات / Accounts ===== -->
+      <section id="viewAccounts" aria-label="Accounts" hidden>
         <div class="accounts-head">
           <div>
-            <h2>حساباتك</h2>
+            <h2 data-i18n="accountsTitle">حساباتك</h2>
             <p class="muted small" id="accountsSummaryText"></p>
           </div>
           <div class="accounts-head-actions">
@@ -147,13 +151,13 @@
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"></path>
               </svg>
-              تحويل / سداد
+              <span data-i18n="transferPayBtn">تحويل / سداد</span>
             </button>
             <button type="button" class="primary-btn-sm" id="addAccountBtn">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14"></path>
               </svg>
-              حساب جديد
+              <span data-i18n="newAccountBtn">حساب جديد</span>
             </button>
           </div>
         </div>
@@ -161,21 +165,21 @@
       </section>
     </main>
 
-    <!-- ===== الشريط السفلي ===== -->
-    <nav class="bottom-dock" aria-label="التنقل الرئيسي">
+    <!-- ===== Bottom Dock ===== -->
+    <nav class="bottom-dock" aria-label="Navigation">
       <button type="button" class="dock-tab active" data-tab="home" aria-current="page">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
           <polyline points="9 22 9 12 15 12 15 22"></polyline>
         </svg>
-        <span>الرئيسية</span>
+        <span data-i18n="navHome">الرئيسية</span>
       </button>
 
       <button type="button" class="dock-cta" id="addExpenseBtn">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 5v14M5 12h14"></path>
         </svg>
-        <span>سجل مصروف</span>
+        <span data-i18n="navAddExpense">سجل مصروف</span>
       </button>
 
       <button type="button" class="dock-tab" data-tab="accounts">
@@ -183,19 +187,19 @@
           <rect width="20" height="14" x="2" y="5" rx="2"></rect>
           <line x1="2" x2="22" y1="10" y2="10"></line>
         </svg>
-        <span>الحسابات</span>
+        <span data-i18n="navAccounts">الحسابات</span>
       </button>
     </nav>
   </div>
 
-  <!-- ===== شيت: تسجيل / تعديل مصروف ===== -->
+  <!-- ===== Sheet: Add / Edit Expense ===== -->
   <div class="sheet" id="expenseSheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="expenseSheetTitle">
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="expenseSheetTitle">مصروف جديد</h2>
-        <button class="icon-btn-sm" type="button" data-close aria-label="إغلاق">
+        <h2 id="expenseSheetTitle" data-i18n="newExpenseTitle">مصروف جديد</h2>
+        <button class="icon-btn-sm" type="button" data-close data-i18n-aria="closeAria" aria-label="إغلاق">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
@@ -205,23 +209,23 @@
         <input type="hidden" id="expenseEditId" />
 
         <label class="field">
-          <span class="field-label">صرفت كام؟</span>
+          <span class="field-label" data-i18n="howMuchSpent">صرفت كام؟</span>
           <div class="amount-box">
-            <input id="expenseAmount" class="amount-input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="المبلغ" />
+            <input id="expenseAmount" class="amount-input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0" data-i18n-aria="amountLabel" aria-label="المبلغ" />
             <span class="currency-tag" data-currency-label>د.إ</span>
           </div>
           <span class="field-error" id="expenseAmountErr" hidden></span>
         </label>
 
         <label class="field">
-          <span class="field-label">الوصف <small class="muted">(عربي أو English — اختياري)</small></span>
-          <input id="expenseNote" type="text" dir="auto" placeholder="مثال: قهوة، Uber، طلبات البيت" maxlength="80" autocomplete="off" />
+          <span class="field-label"><span data-i18n="descLabel">الوصف</span> <small class="muted" data-i18n="descOptional">(عربي أو English — اختياري)</small></span>
+          <input id="expenseNote" type="text" dir="auto" data-i18n-placeholder="descPlaceholder" placeholder="مثال: قهوة، Uber، طلبات البيت" maxlength="80" autocomplete="off" />
         </label>
         <div id="recentNoteChips" class="chips-row wrap" hidden></div>
 
         <div class="field">
           <div class="field-label-row">
-            <span class="field-label">اتخصم من</span>
+            <span class="field-label" data-i18n="paidFromLabel">اتخصم من</span>
             <button type="button" class="link-btn" id="toggleRareInExpense" hidden></button>
           </div>
           <div class="chips-row wrap" id="expenseAccountChips"></div>
@@ -230,34 +234,34 @@
         </div>
 
         <div class="field">
-          <span class="field-label">التصنيف</span>
+          <span class="field-label" data-i18n="categoryLabel">التصنيف</span>
           <div class="chips-row wrap" id="expenseCategoryChips"></div>
         </div>
 
         <details class="compact-details" id="expenseDateDetails">
-          <summary>التاريخ والوقت: <span id="expenseDateLabel">الآن</span></summary>
+          <summary><span data-i18n="dateTimeLabel">التاريخ والوقت:</span> <span id="expenseDateLabel" data-i18n="nowLabel">الآن</span></summary>
           <label class="field" style="margin-top: var(--space-2);">
-            <span class="field-label">وقت المعاملة</span>
+            <span class="field-label" data-i18n="txTimeLabel">وقت المعاملة</span>
             <input id="expenseDateInput" type="datetime-local" />
           </label>
         </details>
 
         <div class="sheet-actions">
-          <button class="primary-btn full" type="submit" id="expenseSubmitBtn">حفظ المصروف</button>
-          <button class="soft-btn danger full" type="button" id="expenseDeleteBtn" hidden>حذف المصروف</button>
+          <button class="primary-btn full" type="submit" id="expenseSubmitBtn" data-i18n="saveExpenseBtn">حفظ المصروف</button>
+          <button class="soft-btn danger full" type="button" id="expenseDeleteBtn" data-i18n="deleteExpenseBtn" hidden>حذف المصروف</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ===== شيت: إضافة / تعديل حساب ===== -->
+  <!-- ===== Sheet: Add / Edit Account ===== -->
   <div class="sheet" id="accountSheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="accountSheetTitle">
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="accountSheetTitle">حساب جديد</h2>
-        <button class="icon-btn-sm" type="button" data-close aria-label="إغلاق">
+        <h2 id="accountSheetTitle" data-i18n="newAccountTitle">حساب جديد</h2>
+        <button class="icon-btn-sm" type="button" data-close data-i18n-aria="closeAria" aria-label="إغلاق">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
@@ -267,24 +271,24 @@
         <input type="hidden" id="accountEditId" />
 
         <div class="field">
-          <span class="field-label">النوع</span>
-          <div class="seg-control" id="accountTypeGroup" role="radiogroup" aria-label="نوع الحساب">
-            <button type="button" class="seg-opt active" data-acc-type="bank">بنك</button>
-            <button type="button" class="seg-opt" data-acc-type="cash">كاش</button>
-            <button type="button" class="seg-opt" data-acc-type="credit">كريدت كارد</button>
+          <span class="field-label" data-i18n="accountTypeLabel">النوع</span>
+          <div class="seg-control" id="accountTypeGroup" role="radiogroup">
+            <button type="button" class="seg-opt active" data-acc-type="bank" data-i18n="typeBank">بنك</button>
+            <button type="button" class="seg-opt" data-acc-type="cash" data-i18n="typeCash">كاش</button>
+            <button type="button" class="seg-opt" data-acc-type="credit" data-i18n="typeCredit">كريدت كارد</button>
           </div>
           <input type="hidden" id="accountTypeInput" value="bank" />
         </div>
 
         <label class="field">
-          <span class="field-label">اسم الحساب</span>
-          <input id="accountNameInput" type="text" dir="auto" placeholder="مثال: ENBD، ADCB، كاش، Visa" maxlength="32" autocomplete="off" />
+          <span class="field-label" data-i18n="accountNameLabel">اسم الحساب</span>
+          <input id="accountNameInput" type="text" dir="auto" data-i18n-placeholder="accountNamePlaceholder" placeholder="مثال: ENBD، ADCB، كاش، Visa" maxlength="32" autocomplete="off" />
           <span class="field-error" id="accountNameErr" hidden></span>
         </label>
 
         <div id="bankCashFields">
           <label class="field">
-            <span class="field-label">الرصيد الحالي</span>
+            <span class="field-label" data-i18n="currentBalanceLabel">الرصيد الحالي</span>
             <div class="amount-box compact">
               <input id="accountBalanceInput" class="num" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
               <span class="currency-tag" data-currency-label>د.إ</span>
@@ -295,39 +299,39 @@
         <div id="creditFields" class="credit-fields" hidden>
           <div class="row2">
             <label class="field">
-              <span class="field-label">المسحوب حالياً (عليك)</span>
+              <span class="field-label" data-i18n="creditUsedLabel">المسحوب حالياً (عليك)</span>
               <input id="creditUsedInput" class="num" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
             </label>
             <label class="field">
-              <span class="field-label">الحد الائتماني <small class="muted">(اختياري)</small></span>
-              <input id="creditLimitInput" class="num" type="text" inputmode="decimal" placeholder="اختياري" autocomplete="off" />
+              <span class="field-label"><span data-i18n="creditLimitLabel">الحد الائتماني</span> <small class="muted" data-i18n="optionalTag">(اختياري)</small></span>
+              <input id="creditLimitInput" class="num" type="text" inputmode="decimal" data-i18n-placeholder="optionalPlaceholder" placeholder="اختياري" autocomplete="off" />
             </label>
           </div>
           <label class="toggle-row">
             <input type="checkbox" id="creditRareInput" />
             <span class="toggle-text">
-              <strong>كارت نادر الاستخدام</strong>
-              <small>يُخفى من شاشة المصروف السريع ويظهر في قسم «كروت أخرى».</small>
+              <strong data-i18n="rareToggleTitle">كارت نادر الاستخدام</strong>
+              <small data-i18n="rareToggleDesc">يُخفى من شاشة المصروف السريع ويظهر في قسم «كروت أخرى».</small>
             </span>
           </label>
         </div>
 
         <div class="sheet-actions">
-          <button class="primary-btn full" type="submit" id="accountSubmitBtn">حفظ الحساب</button>
-          <button class="soft-btn danger full" type="button" id="accountDeleteBtn" hidden>حذف الحساب</button>
+          <button class="primary-btn full" type="submit" id="accountSubmitBtn" data-i18n="saveAccountBtn">حفظ الحساب</button>
+          <button class="soft-btn danger full" type="button" id="accountDeleteBtn" data-i18n="deleteAccountBtn" hidden>حذف الحساب</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ===== شيت: تحويل / سداد / إضافة رصيد ===== -->
+  <!-- ===== Sheet: Transfer / Pay Card / Add Income ===== -->
   <div class="sheet" id="transferSheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="transferSheetTitle">
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="transferSheetTitle">تحويل أو سداد كارت</h2>
-        <button class="icon-btn-sm" type="button" data-close aria-label="إغلاق">
+        <h2 id="transferSheetTitle" data-i18n="transferSheetTitle">تحويل أو إضافة رصيد</h2>
+        <button class="icon-btn-sm" type="button" data-close data-i18n-aria="closeAria" aria-label="إغلاق">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
@@ -336,14 +340,14 @@
       <form id="transferForm" class="sheet-body" novalidate>
         <input type="hidden" id="transferEditId" />
 
-        <div class="seg-control" id="transferModeGroup" role="tablist" aria-label="نوع العملية">
-          <button type="button" class="seg-opt active" data-tx-mode="transfer">تحويل / سداد كارت</button>
-          <button type="button" class="seg-opt" data-tx-mode="income">إضافة رصيد / دخل</button>
+        <div class="seg-control" id="transferModeGroup" role="tablist">
+          <button type="button" class="seg-opt active" data-tx-mode="transfer" data-i18n="modeTransfer">تحويل / سداد كارت</button>
+          <button type="button" class="seg-opt" data-tx-mode="income" data-i18n="modeIncome">إضافة رصيد / دخل</button>
         </div>
         <input type="hidden" id="transferModeInput" value="transfer" />
 
         <label class="field">
-          <span class="field-label">المبلغ</span>
+          <span class="field-label" data-i18n="amountLabel">المبلغ</span>
           <div class="amount-box">
             <input id="transferAmount" class="amount-input num" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
             <span class="currency-tag" data-currency-label>د.إ</span>
@@ -353,39 +357,39 @@
 
         <div class="row2" id="transferAccountsRow">
           <label class="field" id="transferFromField">
-            <span class="field-label">من حساب</span>
+            <span class="field-label" data-i18n="fromAccountLabel">من حساب</span>
             <select id="transferFromSelect"></select>
           </label>
           <label class="field">
-            <span class="field-label" id="transferToLabel">إلى حساب</span>
+            <span class="field-label" id="transferToLabel" data-i18n="toAccountLabel">إلى حساب</span>
             <select id="transferToSelect"></select>
           </label>
         </div>
         <span class="field-error" id="transferAccountsErr" hidden></span>
 
         <label class="field">
-          <span class="field-label">ملاحظة <small class="muted">(اختياري)</small></span>
-          <input id="transferNote" type="text" dir="auto" placeholder="مثال: سداد فيزا، سحب ATM، مكافأة" maxlength="80" autocomplete="off" />
+          <span class="field-label"><span data-i18n="noteLabel">ملاحظة</span> <small class="muted" data-i18n="optionalTag">(اختياري)</small></span>
+          <input id="transferNote" type="text" dir="auto" data-i18n-placeholder="transferNotePlaceholder" placeholder="مثال: سداد فيزا، سحب ATM، مكافأة" maxlength="80" autocomplete="off" />
         </label>
 
-        <p class="helper-note" id="transferHelperNote">التحويل أو سداد الكارت ينقل الرصيد بين حساباتك ولا يزيد إجمالي مصاريف الراتب.</p>
+        <p class="helper-note" id="transferHelperNote" data-i18n="transferHelper">التحويل أو سداد الكارت ينقل الرصيد بين حساباتك ولا يزيد إجمالي مصاريف الراتب.</p>
 
         <div class="sheet-actions">
-          <button class="primary-btn full" type="submit" id="transferSubmitBtn">تنفيذ العملية</button>
-          <button class="soft-btn danger full" type="button" id="transferDeleteBtn" hidden>حذف العملية</button>
+          <button class="primary-btn full" type="submit" id="transferSubmitBtn" data-i18n="submitTransferBtn">تنفيذ العملية</button>
+          <button class="soft-btn danger full" type="button" id="transferDeleteBtn" data-i18n="deleteTxBtn" hidden>حذف العملية</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ===== شيت: الإعدادات ===== -->
+  <!-- ===== Sheet: Settings ===== -->
   <div class="sheet" id="settingsSheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="settingsTitle">الإعدادات</h2>
-        <button class="icon-btn-sm" type="button" data-close aria-label="إغلاق">
+        <h2 id="settingsTitle" data-i18n="settingsTitle">الإعدادات</h2>
+        <button class="icon-btn-sm" type="button" data-close data-i18n-aria="closeAria" aria-label="إغلاق">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
@@ -394,12 +398,12 @@
       <div class="sheet-body settings-body">
 
         <section class="settings-block" id="groqSettingsBlock">
-          <h3>الذكاء الاصطناعي (Groq)</h3>
+          <h3 data-i18n="groqSectionTitle">الذكاء الاصطناعي (Groq)</h3>
           <label class="field">
-            <span class="field-label">مفتاح Groq API</span>
+            <span class="field-label" data-i18n="groqKeyLabel">مفتاح Groq API</span>
             <div class="groq-key-wrap">
               <input id="groqApiKeyInput" type="password" dir="ltr" placeholder="gsk_..." autocomplete="off" spellcheck="false" />
-              <button type="button" class="icon-btn-sm" id="toggleGroqKeyBtn" aria-label="إظهار أو إخفاء المفتاح">
+              <button type="button" class="icon-btn-sm" id="toggleGroqKeyBtn" aria-label="Show or hide key">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
@@ -408,70 +412,77 @@
             </div>
           </label>
           <label class="field">
-            <span class="field-label">الموديل السريع</span>
+            <span class="field-label" data-i18n="groqModelLabel">الموديل السريع</span>
             <select id="groqModelSelect" dir="ltr"></select>
           </label>
           <div class="settings-actions">
-            <button type="button" class="primary-btn-sm" id="saveGroqBtn">حفظ المفتاح</button>
-            <button type="button" class="soft-btn" id="testGroqBtn">اختبار الاتصال</button>
+            <button type="button" class="primary-btn-sm" id="saveGroqBtn" data-i18n="saveGroqBtn">حفظ المفتاح</button>
+            <button type="button" class="soft-btn" id="testGroqBtn" data-i18n="testGroqBtn">اختبار الاتصال</button>
           </div>
           <p id="groqStatusText" class="groq-status muted small" hidden></p>
           <p class="muted small install-hint">
-            المفتاح يُحفظ على جهازك فقط ولا يدخل في النسخة الاحتياطية. تقدر تطلعه مجاناً من
+            <span data-i18n="groqPrivacyHint">المفتاح يُحفظ على جهازك فقط ولا يدخل في النسخة الاحتياطية. تقدر تطلعه مجاناً من</span>
             <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="ext-link" dir="ltr">console.groq.com/keys</a>.
           </p>
         </section>
 
         <section class="settings-block">
-          <h3>المظهر</h3>
+          <h3 data-i18n="appearanceSectionTitle">المظهر واللغة</h3>
           <div class="field">
-            <span class="field-label">المظهر</span>
-            <div class="seg-control" id="themeSelectGroup" role="group" aria-label="اختيار المظهر">
-              <button type="button" class="seg-opt" data-theme-pref="auto">تلقائي</button>
-              <button type="button" class="seg-opt" data-theme-pref="light">فاتح</button>
-              <button type="button" class="seg-opt" data-theme-pref="dark">داكن</button>
+            <span class="field-label" data-i18n="languageLabel">اللغة</span>
+            <div class="seg-control" id="langSelectGroup" role="group">
+              <button type="button" class="seg-opt" data-lang-pref="ar">العربية</button>
+              <button type="button" class="seg-opt" data-lang-pref="en">English</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label" data-i18n="themeLabel">المظهر</span>
+            <div class="seg-control" id="themeSelectGroup" role="group">
+              <button type="button" class="seg-opt" data-theme-pref="auto" data-i18n="themeAuto">تلقائي</button>
+              <button type="button" class="seg-opt" data-theme-pref="light" data-i18n="themeLight">فاتح</button>
+              <button type="button" class="seg-opt" data-theme-pref="dark" data-i18n="themeDark">داكن</button>
             </div>
           </div>
         </section>
 
         <section class="settings-block">
-          <h3>الراتب ودورة الشهر</h3>
+          <h3 data-i18n="salarySectionTitle">الراتب ودورة الشهر</h3>
           <div class="row2">
             <label class="field">
-              <span class="field-label">قيمة الراتب</span>
+              <span class="field-label" data-i18n="salaryAmountLabel">قيمة الراتب</span>
               <input id="salaryAmountInput" class="num" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
             </label>
             <label class="field">
-              <span class="field-label">يوم الراتب</span>
+              <span class="field-label" data-i18n="paydayLabel">يوم الراتب</span>
               <select id="salaryPaydaySelect" class="payday-select"></select>
             </label>
           </div>
           <label class="field">
-            <span class="field-label">حساب إيداع الراتب</span>
+            <span class="field-label" data-i18n="salaryAccountLabel">حساب إيداع الراتب</span>
             <select id="salaryAccountSelect"></select>
           </label>
           <p id="cycleInfoText" class="muted small"></p>
           <div class="settings-actions">
-            <button class="primary-btn-sm" id="saveSalaryBtn" type="button">حفظ الراتب</button>
-            <button class="soft-btn" id="newCycleBtn" type="button">بدء دورة جديدة الآن</button>
+            <button class="primary-btn-sm" id="saveSalaryBtn" type="button" data-i18n="saveSalaryBtn">حفظ الراتب</button>
+            <button class="soft-btn" id="newCycleBtn" type="button" data-i18n="startNewCycleBtn">بدء دورة جديدة الآن</button>
           </div>
         </section>
 
         <section class="settings-block">
-          <h3>النسخ الاحتياطي والبيانات</h3>
+          <h3 data-i18n="backupSectionTitle">النسخ الاحتياطي والبيانات</h3>
           <div class="settings-actions">
-            <button class="soft-btn" id="exportJsonBtn" type="button">تصدير JSON</button>
-            <button class="soft-btn" id="exportCsvBtn" type="button">تصدير CSV</button>
-            <button class="soft-btn" id="importJsonBtn" type="button">استيراد نسخة</button>
-            <button class="soft-btn danger" id="resetDataBtn" type="button">مسح البيانات</button>
+            <button class="soft-btn" id="exportJsonBtn" type="button" data-i18n="exportJsonBtn">تصدير JSON</button>
+            <button class="soft-btn" id="exportCsvBtn" type="button" data-i18n="exportCsvBtn">تصدير CSV</button>
+            <button class="soft-btn" id="importJsonBtn" type="button" data-i18n="importJsonBtn">استيراد نسخة</button>
+            <button class="soft-btn danger" id="resetDataBtn" type="button" data-i18n="resetDataBtn">مسح البيانات</button>
           </div>
           <input type="file" id="importFileInput" accept="application/json,.json" hidden />
         </section>
 
         <section class="settings-block">
-          <h3>تثبيت التطبيق على الموبايل</h3>
-          <button class="primary-btn-sm" id="installPwaBtn" type="button" hidden>تثبيت التطبيق الآن</button>
-          <p class="muted small install-hint">
+          <h3 data-i18n="installSectionTitle">تثبيت التطبيق على الموبايل</h3>
+          <button class="primary-btn-sm" id="installPwaBtn" type="button" data-i18n="installNowBtn" hidden>تثبيت التطبيق الآن</button>
+          <p class="muted small install-hint" data-i18n="installHint">
             على أندرويد (Chrome): افتح القائمة ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على آيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».
           </p>
         </section>
@@ -480,53 +491,54 @@
     </div>
   </div>
 
-  <!-- ===== شيت: البداية السريعة ===== -->
+  <!-- ===== Sheet: Onboarding ===== -->
   <div class="sheet" id="onboardingSheet" hidden>
     <div class="sheet-backdrop"></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="onboardTitle">إعداد سريع لمحفظتك</h2>
+        <h2 id="onboardTitle" data-i18n="onboardTitle">إعداد سريع لمحفظتك</h2>
+        <button class="icon-btn-sm lang-btn" id="onboardLangBtn" type="button" data-i18n="toggleLangBtn" data-i18n-aria="toggleLangAria">EN</button>
       </div>
       <form id="onboardingForm" class="sheet-body" novalidate>
-        <p class="muted small onboard-sub">اكتب الرصيد المتاح في حساباتك الحالية بالدرهم الإماراتي عشان التطبيق يحسب المتبقي بدقة من أول لحظة.</p>
+        <p class="muted small onboard-sub" data-i18n="onboardSub">اكتب الرصيد المتاح في حساباتك الحالية بالدرهم الإماراتي عشان التطبيق يحسب المتبقي بدقة من أول لحظة.</p>
 
         <div class="field">
           <div class="field-label-row">
-            <span class="field-label">حساباتك الحالية</span>
-            <button type="button" class="link-btn" id="onboardAddRowBtn">+ إضافة حساب</button>
+            <span class="field-label" data-i18n="onboardAccountsLabel">حساباتك الحالية</span>
+            <button type="button" class="link-btn" id="onboardAddRowBtn" data-i18n="onboardAddRowBtn">+ إضافة حساب</button>
           </div>
           <div id="onboardAccountsList" class="onboard-rows"></div>
-          <p class="muted small">تقدر تضيف الكروت نادرة الاستخدام في أي وقت من تبويب «الحسابات».</p>
+          <p class="muted small" data-i18n="onboardRareNote">تقدر تضيف الكروت نادرة الاستخدام في أي وقت من تبويب «الحسابات».</p>
         </div>
 
         <div class="row2">
           <label class="field">
-            <span class="field-label">الراتب <small class="muted">(اختياري)</small></span>
+            <span class="field-label"><span data-i18n="onboardSalaryLabel">الراتب</span> <small class="muted" data-i18n="optionalTag">(اختياري)</small></span>
             <input id="onboardSalaryInput" class="num" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
           </label>
           <label class="field">
-            <span class="field-label">يوم الراتب</span>
+            <span class="field-label" data-i18n="paydayLabel">يوم الراتب</span>
             <select id="onboardPaydaySelect" class="payday-select"></select>
           </label>
         </div>
 
-        <button class="primary-btn full" type="submit">ابدأ استخدام مصروفي</button>
+        <button class="primary-btn full" type="submit" data-i18n="onboardSubmitBtn">ابدأ استخدام مصروفي</button>
       </form>
     </div>
   </div>
 
-  <!-- ===== شيت: مراجعة وتسجيل الذكي ===== -->
+  <!-- ===== Sheet: AI Preview & Confirm ===== -->
   <div class="sheet" id="aiPreviewSheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="aiPreviewTitle">
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
         <div class="ai-head-title">
-          <h2 id="aiPreviewTitle">مراجعة وتسجيل</h2>
+          <h2 id="aiPreviewTitle" data-i18n="aiPreviewTitle">مراجعة وتسجيل</h2>
           <span id="aiSourceBadge" class="ai-source-badge"></span>
         </div>
-        <button class="icon-btn-sm" type="button" data-close aria-label="إغلاق">
+        <button class="icon-btn-sm" type="button" data-close data-i18n-aria="closeAria" aria-label="إغلاق">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
@@ -534,32 +546,33 @@
       </div>
       <form id="aiPreviewForm" class="sheet-body" novalidate>
         <div id="aiPreviewList" class="ai-preview-list"></div>
-        <button class="primary-btn full" type="submit" id="aiCommitBtn">حفظ وتسجيل</button>
+        <button class="primary-btn full" type="submit" id="aiCommitBtn" data-i18n="aiCommitBtn">حفظ وتسجيل</button>
       </form>
     </div>
   </div>
 
-  <!-- ===== شيت: تأكيد داخلي ===== -->
+  <!-- ===== Sheet: In-App Confirm ===== -->
   <div class="sheet" id="confirmSheet" hidden>
     <div class="sheet-backdrop" data-confirm-cancel></div>
     <div class="sheet-panel sheet-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
       <div class="sheet-head">
-        <h2 id="confirmTitle">تأكيد</h2>
+        <h2 id="confirmTitle" data-i18n="confirmTitle">تأكيد</h2>
       </div>
       <p id="confirmDesc" class="confirm-desc"></p>
       <div class="confirm-actions">
-        <button type="button" class="soft-btn full" id="confirmCancelBtn" data-confirm-cancel>إلغاء</button>
-        <button type="button" class="primary-btn full" id="confirmOkBtn">تأكيد</button>
+        <button type="button" class="soft-btn full" id="confirmCancelBtn" data-confirm-cancel data-i18n="cancelBtn">إلغاء</button>
+        <button type="button" class="primary-btn full" id="confirmOkBtn" data-i18n="confirmBtn">تأكيد</button>
       </div>
     </div>
   </div>
 
-  <!-- ===== إشعار التوست ===== -->
+  <!-- ===== Toast ===== -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toastMsg"></span>
-    <button type="button" id="toastUndoBtn" class="toast-undo" hidden>تراجع</button>
+    <button type="button" id="toastUndoBtn" class="toast-undo" data-i18n="undoBtn" hidden>تراجع</button>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="ai.js"></script>
   <script src="app.js"></script>
 </body>

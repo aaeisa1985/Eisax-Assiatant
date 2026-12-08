@@ -1,5 +1,5 @@
 /* ==========================================================================
-   مصروفي — Application State, Accounting & UI Controller
+   مصروفي / Masrofi — Application State, Accounting & UI Controller
    ========================================================================== */
 (() => {
   'use strict';
@@ -11,24 +11,30 @@
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
+  const I18N = window.MasrofiI18n;
+  const AI = window.MasrofiAI;
+  const t = (key, vars) => (I18N ? I18N.t(key, vars) : key);
+  const curLabel = () => t('currency');
+
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
   const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
   const money = (n) => nf.format(round2(Number(n) || 0));
+  const moneyText = (n) => `${money(n)} ${curLabel()}`;
   const moneyHtml = (n, prefix = '') =>
-    `<span class="num">${escapeHtml(prefix)}${money(n)}</span> <span class="cur-inline">${escapeHtml(state.currency)}</span>`;
+    `<span class="num">${escapeHtml(prefix)}${money(n)}</span> <span class="cur-inline">${escapeHtml(curLabel())}</span>`;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-  const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' });
-  const fullDateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
-  const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+  const fmtDate = (d) => I18N.formatDate(d);
+  const fmtFullDate = (d) => I18N.formatFullDate(d);
+  const fmtTime = (d) => I18N.formatTime(d);
 
-  const TYPE_LABELS = {
-    bank: 'بنك',
-    cash: 'كاش',
-    credit: 'كريدت كارد',
+  const typeLabel = (type) => {
+    if (type === 'bank') return t('typeBank');
+    if (type === 'credit') return t('typeCredit');
+    return t('typeCash');
   };
 
   /* ===== Crisp Inline Icons (Lucide-style, 1.75px stroke) ===== */
@@ -88,7 +94,7 @@
     return Number.isFinite(n) ? n : NaN;
   }
 
-  /* ===== Theme Management ===== */
+  /* ===== Theme & Language ===== */
   function getThemePref() {
     try {
       return localStorage.getItem(THEME_KEY) || 'auto';
@@ -116,6 +122,40 @@
     });
   }
 
+  function switchLanguage(lang) {
+    I18N.setLang(lang);
+    fillPaydayOptions();
+    if (isOpen('settingsSheet')) {
+      const savedPayday = state.salary.payday ? String(state.salary.payday) : '';
+      $('#salaryPaydaySelect').value = savedPayday;
+      if (AI) {
+        const curModel = $('#groqModelSelect').value || AI.getModel();
+        $('#groqModelSelect').innerHTML = AI.getModels()
+          .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
+          .join('');
+        $('#groqModelSelect').value = curModel;
+      }
+      const bankOrCash = state.accounts.filter((a) => a.type !== 'credit');
+      const salAccVal = $('#salaryAccountSelect').value;
+      $('#salaryAccountSelect').innerHTML = `<option value="">${escapeHtml(t('firstAvailableAccount'))}</option>` +
+        (bankOrCash.length ? bankOrCash : state.accounts)
+          .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`)
+          .join('');
+      $('#salaryAccountSelect').value = salAccVal;
+      $('#cycleInfoText').textContent = t('cycleInfo', {
+        date: fmtDate(new Date(state.cycleStart)),
+        spent: moneyText(spentThisCycle()),
+      });
+    }
+    if (isOpen('onboardingSheet')) renderOnboardRows();
+    if (isOpen('expenseSheet')) {
+      renderExpenseAccountChips();
+      renderExpenseCategoryChips();
+    }
+    if (isOpen('aiPreviewSheet')) renderAiPreviewList();
+    render();
+  }
+
   /* ===== State & Migration ===== */
   function defaultState() {
     return {
@@ -136,7 +176,7 @@
     if (type === 'credit') {
       return {
         id: acc.id || uid(),
-        name: String(acc.name || 'كريدت').trim(),
+        name: String(acc.name || t('typeCreditShort')).trim(),
         type: 'credit',
         balance: 0,
         used: round2(Number(acc.used) || 0),
@@ -146,7 +186,7 @@
     }
     return {
       id: acc.id || uid(),
-      name: String(acc.name || TYPE_LABELS[type]).trim(),
+      name: String(acc.name || typeLabel(type)).trim(),
       type,
       balance: round2(Number(acc.balance) || 0),
       used: 0,
@@ -234,7 +274,7 @@
   let state = loadState();
   const ui = {
     tab: 'home',
-    scope: 'cycle', // 'cycle' | 'all'
+    scope: 'cycle',
     filterAccountId: null,
     filterCategory: null,
     showAllCategories: false,
@@ -249,11 +289,10 @@
     recSeconds: 0,
     recTimerId: null,
     voiceRecorder: null,
-    undo: null, // { label, restoreFn }
-    rareDetailsOpen: null, // null = auto
+    undo: null,
+    rareDetailsOpen: null,
   };
 
-  const AI = window.MasrofiAI;
   const getTxCategory = (tx) => {
     if (!tx || tx.kind !== 'expense') return 'other';
     if (tx.category && AI?.getCategory(tx.category)?.id === tx.category) return tx.category;
@@ -266,7 +305,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      showToast('تعذر حفظ البيانات على هذا الجهاز');
+      showToast(t('errSaveStorage'));
     }
     render();
   }
@@ -303,7 +342,6 @@
     round2(expensesThisCycle().reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0));
 
   function applyAccountDelta(acc, amount, direction) {
-    // direction > 0 means adding value to account; direction < 0 means deducting value
     if (!acc) return;
     if (acc.type === 'credit') {
       acc.used = round2((Number(acc.used) || 0) - direction * amount);
@@ -313,7 +351,6 @@
   }
 
   function applyTxImpact(tx, sign) {
-    // sign = 1 to apply transaction, -1 to reverse transaction
     const amt = Number(tx.amount) || 0;
     if (tx.kind === 'expense') {
       applyAccountDelta(findAccount(tx.accountId), amt, -1 * sign);
@@ -351,7 +388,7 @@
   /* ===== Rendering ===== */
   function syncCurrencyLabels() {
     $$('[data-currency-label]').forEach((el) => {
-      el.textContent = state.currency;
+      el.textContent = curLabel();
     });
   }
 
@@ -374,8 +411,10 @@
       else btn.removeAttribute('aria-current');
     });
 
-    const curCycleDate = dateFmt.format(new Date(state.cycleStart));
-    $('#headerSub').textContent = isHome ? `من يوم ${curCycleDate}` : `${state.accounts.length} حساب`;
+    const curCycleDate = fmtDate(new Date(state.cycleStart));
+    $('#headerSub').textContent = isHome
+      ? t('headerSubCycle', { date: curCycleDate })
+      : t('headerSubAccounts', { n: state.accounts.length });
 
     if (isHome) {
       renderHero();
@@ -390,7 +429,7 @@
   }
 
   function renderHero() {
-    const cur = escapeHtml(state.currency);
+    const cur = escapeHtml(curLabel());
     const net = netRemaining();
     const liquid = liquidTotal();
     const creditUsed = creditUsedTotal();
@@ -398,16 +437,16 @@
     const salary = Number(state.salary.amount) || 0;
     const pct = salary > 0 ? Math.min(100, Math.max(0, (spent / salary) * 100)) : 0;
     const over = salary > 0 && spent > salary;
-    const startLabel = dateFmt.format(new Date(state.cycleStart));
+    const startLabel = fmtDate(new Date(state.cycleStart));
 
     $('#hero').innerHTML = `
       <div class="hero-card">
         <div class="hero-top">
-          <span class="hero-cycle-label">من يوم ${escapeHtml(startLabel)}</span>
-          <button type="button" class="hero-cycle-btn" id="heroNewCycleBtn">دورة جديدة</button>
+          <span class="hero-cycle-label">${escapeHtml(t('sinceDate', { date: startLabel }))}</span>
+          <button type="button" class="hero-cycle-btn" id="heroNewCycleBtn">${escapeHtml(t('newCycleBtn'))}</button>
         </div>
 
-        <p class="hero-main-label">صافي المتبقي معاك</p>
+        <p class="hero-main-label">${escapeHtml(t('netRemainingLabel'))}</p>
         <div class="hero-amount-row">
           <p class="hero-amount num ${net < 0 ? 'negative' : ''}">${money(net)}</p>
           <span class="hero-currency">${cur}</span>
@@ -419,7 +458,7 @@
               <span style="width:${pct}%"></span>
             </div>
             <div class="hero-progress-meta">
-              <span>${over ? `تجاوزت الراتب بـ ${moneyHtml(spent - salary)}` : `اتصرف <span class="num">${Math.round(pct)}%</span> من الراتب`}</span>
+              <span>${over ? t('overSalary', { amt: moneyHtml(spent - salary) }) : t('pctOfSalary', { pct: `<span class="num">${Math.round(pct)}</span>` })}</span>
               <span>${moneyHtml(salary)}</span>
             </div>
           </div>
@@ -427,20 +466,25 @@
 
         <div class="hero-stats">
           <div class="hero-stat">
-            <span class="hero-stat-label">اتصرف</span>
+            <span class="hero-stat-label">${escapeHtml(t('statSpent'))}</span>
             <span class="hero-stat-val is-spent">${moneyHtml(spent)}</span>
           </div>
           <div class="hero-stat">
-            <span class="hero-stat-label">بنوك وكاش</span>
+            <span class="hero-stat-label">${escapeHtml(t('statLiquid'))}</span>
             <span class="hero-stat-val is-liquid">${moneyHtml(liquid)}</span>
           </div>
           <div class="hero-stat">
-            <span class="hero-stat-label">للكريدت</span>
+            <span class="hero-stat-label">${escapeHtml(t('statCredit'))}</span>
             <span class="hero-stat-val is-credit">${moneyHtml(creditUsed)}</span>
           </div>
         </div>
       </div>
     `;
+  }
+
+  function renderSmartBarHint() {
+    const hint = $('#smartSetupHint');
+    if (hint) hint.hidden = Boolean(AI?.hasKey());
   }
 
   function renderHomeAccounts() {
@@ -453,13 +497,12 @@
     const primary = state.accounts.filter((a) => !a.rare);
     const rareCards = state.accounts.filter((a) => a.rare);
     const rareUsed = round2(rareCards.reduce((sum, a) => sum + (Number(a.used) || 0), 0));
-    const cur = escapeHtml(state.currency);
 
     const chipsHtml = primary.map((acc) => {
       const active = ui.filterAccountId === acc.id;
       const isCredit = acc.type === 'credit';
       const valText = isCredit
-        ? (acc.used > 0 ? `عليه ${moneyHtml(acc.used)}` : moneyHtml(0))
+        ? (acc.used > 0 ? t('creditOwed', { amt: moneyHtml(acc.used) }) : moneyHtml(0))
         : moneyHtml(acc.balance);
 
       return `
@@ -478,8 +521,8 @@
         <button type="button" class="acct-chip rare-pill" id="jumpRareBtn">
           <span class="acct-ico credit">${ICONS.credit}</span>
           <span class="acct-chip-txt">
-            <span class="acct-chip-name">كروت أخرى (${rareCards.length})</span>
-            <span class="acct-chip-val credit-used">عليها ${moneyHtml(rareUsed)}</span>
+            <span class="acct-chip-name">${escapeHtml(t('otherCardsTitle', { n: rareCards.length }))}</span>
+            <span class="acct-chip-val credit-used">${t('otherCardsOwed', { amt: moneyHtml(rareUsed) })}</span>
           </span>
         </button>
       `
@@ -495,24 +538,18 @@
       box.innerHTML = '';
       return;
     }
-    const cur = escapeHtml(state.currency);
     box.innerHTML = `
       <div class="salary-banner">
         <div class="salary-banner-text">
-          <strong>هل استلمت الراتب؟ (${money(state.salary.amount)} ${cur})</strong>
-          <small>موعد الراتب كان يوم ${escapeHtml(dateFmt.format(pending.date))}</small>
+          <strong>${escapeHtml(t('salaryBannerTitle', { amt: moneyText(state.salary.amount) }))}</strong>
+          <small>${escapeHtml(t('salaryBannerSub', { date: fmtDate(pending.date) }))}</small>
         </div>
         <div class="banner-actions">
-          <button type="button" class="primary-btn-sm" data-receive-salary>استلمت الراتب</button>
-          <button type="button" class="soft-btn" data-dismiss-salary>تجاهل</button>
+          <button type="button" class="primary-btn-sm" data-receive-salary>${escapeHtml(t('receiveSalaryBtn'))}</button>
+          <button type="button" class="soft-btn" data-dismiss-salary>${escapeHtml(t('dismissBtn'))}</button>
         </div>
       </div>
     `;
-  }
-
-  function renderSmartBarHint() {
-    const hint = $('#smartSetupHint');
-    if (hint) hint.hidden = Boolean(AI?.hasKey());
   }
 
   function renderSpendingBreakdown() {
@@ -549,8 +586,8 @@
     box.innerHTML = `
       <div class="breakdown-card">
         <div class="breakdown-head">
-          <h3>فلوسك راحت فين</h3>
-          ${showBatchBtn ? '<button type="button" class="link-btn" id="batchCategorizeBtn">رتّب بالذكاء الاصطناعي</button>' : ''}
+          <h3>${escapeHtml(t('breakdownTitle'))}</h3>
+          ${showBatchBtn ? `<button type="button" class="link-btn" id="batchCategorizeBtn">${escapeHtml(t('batchCategorizeBtn'))}</button>` : ''}
         </div>
         <div class="breakdown-bar" aria-hidden="true">
           ${sorted.map((c) => {
@@ -579,7 +616,7 @@
         </div>
         ${hasMore ? `
           <button type="button" class="link-btn breakdown-more" id="toggleBreakdownMore">
-            ${ui.showAllCategories ? 'عرض أقل' : `عرض كل التصنيفات (${sorted.length})`}
+            ${escapeHtml(ui.showAllCategories ? t('showLess') : t('showAllCats', { n: sorted.length }))}
           </button>
         ` : ''}
       </div>
@@ -635,8 +672,8 @@
     if (filterParts.length) {
       filterBar.hidden = false;
       filterBar.innerHTML = `
-        <span>تصفية حسب: <strong>${escapeHtml(filterParts.join(' · '))}</strong></span>
-        <button type="button" class="link-btn" id="clearAccountFilterBtn">إلغاء التصفية</button>
+        <span>${escapeHtml(t('filteredBy'))} <strong>${escapeHtml(filterParts.join(' · '))}</strong></span>
+        <button type="button" class="link-btn" id="clearAccountFilterBtn">${escapeHtml(t('clearFilter'))}</button>
       `;
     } else {
       filterBar.hidden = true;
@@ -653,8 +690,8 @@
       listEl.innerHTML = `
         <div class="empty-state">
           <div class="empty-ico">${ICONS.receipt}</div>
-          <strong>${isFiltered ? 'لا توجد معاملات مطابقة' : 'لا توجد مصاريف مسجلة بعد'}</strong>
-          <p>${isFiltered ? 'جرّب مسح البحث أو إلغاء التصفية.' : 'اكتب في الشريط الذكي بالأعلى أو اضغط «سجل مصروف» بالأسفل.'}</p>
+          <strong>${escapeHtml(isFiltered ? t('emptyFilteredTitle') : t('emptyDefaultTitle'))}</strong>
+          <p>${escapeHtml(isFiltered ? t('emptyFilteredSub') : t('emptyDefaultSub'))}</p>
         </div>
       `;
       return;
@@ -667,7 +704,6 @@
       groups.get(key).push(tx);
     });
 
-    const cur = escapeHtml(state.currency);
     listEl.innerHTML = [...groups.entries()].map(([key, dayItems]) => {
       const daySpent = round2(
         dayItems
@@ -691,30 +727,30 @@
   function txRowHtml(tx) {
     const acc = findAccount(tx.accountId);
     const toAcc = findAccount(tx.toAccountId);
-    const timeStr = timeFmt.format(new Date(tx.date));
-    const cur = escapeHtml(state.currency);
+    const timeStr = fmtTime(new Date(tx.date));
+    const arrow = I18N.isRtl() ? '←' : '→';
 
     let icoClass = acc?.type || 'cash';
     let icoSvg = ICONS[icoClass] || ICONS.cash;
-    let title = tx.note || 'مصروف';
+    let title = tx.note || t('defaultExpenseNote');
     const cat = AI ? AI.getCategory(getTxCategory(tx)) : null;
     const catMeta = cat ? `<span class="tx-cat-dot" style="background:var(${cat.colorVar})"></span>${escapeHtml(cat.label)} · ` : '';
-    let subHtml = `${catMeta}<bdi>${escapeHtml(acc ? acc.name : 'حساب محذوف')}</bdi> · <span class="num">${escapeHtml(timeStr)}</span>`;
+    let subHtml = `${catMeta}<bdi>${escapeHtml(acc ? acc.name : t('deletedAccount'))}</bdi> · <span class="num">${escapeHtml(timeStr)}</span>`;
     let amtPrefix = '−';
     let amtClass = 'is-expense';
 
     if (tx.kind === 'transfer') {
       icoClass = 'transfer';
       icoSvg = ICONS.transfer;
-      title = tx.note || (toAcc?.type === 'credit' ? `سداد ${toAcc.name}` : 'تحويل بين الحسابات');
-      subHtml = `<bdi>${escapeHtml(acc ? acc.name : 'حساب')}</bdi> ← <bdi>${escapeHtml(toAcc ? toAcc.name : 'حساب')}</bdi> · <span class="num">${escapeHtml(timeStr)}</span>`;
+      title = tx.note || (toAcc?.type === 'credit' ? t('payCardNote', { name: toAcc.name }) : t('defaultTransferNote'));
+      subHtml = `<bdi>${escapeHtml(acc ? acc.name : t('accountFallback'))}</bdi> ${arrow} <bdi>${escapeHtml(toAcc ? toAcc.name : t('accountFallback'))}</bdi> · <span class="num">${escapeHtml(timeStr)}</span>`;
       amtPrefix = '';
       amtClass = 'is-transfer';
     } else if (tx.kind === 'income') {
       icoClass = 'income';
       icoSvg = ICONS.income;
-      title = tx.note || 'إضافة رصيد';
-      subHtml = `<bdi>${escapeHtml(acc ? acc.name : 'حساب محذوف')}</bdi> · <span class="num">${escapeHtml(timeStr)}</span>`;
+      title = tx.note || t('defaultIncomeNote');
+      subHtml = `<bdi>${escapeHtml(acc ? acc.name : t('deletedAccount'))}</bdi> · <span class="num">${escapeHtml(timeStr)}</span>`;
       amtPrefix = '+';
       amtClass = 'is-income';
     }
@@ -736,17 +772,19 @@
   function dayLabel(key) {
     const today = localDateKey();
     const yesterday = localDateKey(new Date(Date.now() - 86400000));
-    if (key === today) return 'النهارده';
-    if (key === yesterday) return 'امبارح';
-    return fullDateFmt.format(parseDateKey(key));
+    if (key === today) return t('today');
+    if (key === yesterday) return t('yesterday');
+    return fmtFullDate(parseDateKey(key));
   }
 
   /* ===== Accounts View ===== */
   function renderAccountsView() {
     const liquid = liquidTotal();
     const creditUsed = creditUsedTotal();
-    const cur = escapeHtml(state.currency);
-    $('#accountsSummaryText').textContent = `سيولة: ${money(liquid)} ${state.currency} · كريدت مستخدم: ${money(creditUsed)} ${state.currency}`;
+    $('#accountsSummaryText').textContent = t('accountsSummary', {
+      liquid: moneyText(liquid),
+      credit: moneyText(creditUsed),
+    });
 
     const bankCash = state.accounts.filter((a) => a.type === 'bank' || a.type === 'cash');
     const mainCredit = state.accounts.filter((a) => a.type === 'credit' && !a.rare);
@@ -757,8 +795,8 @@
       container.innerHTML = `
         <div class="empty-state">
           <div class="empty-ico">${ICONS.credit}</div>
-          <strong>لا توجد حسابات بعد</strong>
-          <p>أضف حسابات البنك أو الكاش أو الكريدت كارد لتبدأ التتبع.</p>
+          <strong>${escapeHtml(t('emptyAccountsTitle'))}</strong>
+          <p>${escapeHtml(t('emptyAccountsSub'))}</p>
         </div>
       `;
       return;
@@ -770,7 +808,7 @@
       html += `
         <section class="acct-section">
           <div class="acct-section-head">
-            <h3>البنوك والكاش (${bankCash.length})</h3>
+            <h3>${escapeHtml(t('banksAndCash', { n: bankCash.length }))}</h3>
             <span class="acct-section-total">${moneyHtml(liquid)}</span>
           </div>
           <div class="acct-list">${bankCash.map(accountRowHtml).join('')}</div>
@@ -783,7 +821,7 @@
       html += `
         <section class="acct-section">
           <div class="acct-section-head">
-            <h3>الكريدت الأساسي (${mainCredit.length})</h3>
+            <h3>${escapeHtml(t('primaryCredit', { n: mainCredit.length }))}</h3>
             <span class="acct-section-total">${moneyHtml(mainUsed)}</span>
           </div>
           <div class="acct-list">${mainCredit.map(accountRowHtml).join('')}</div>
@@ -801,10 +839,10 @@
           <summary class="rare-summary">
             <span class="rare-summary-left">
               ${ICONS.chevronDown}
-              <span>كروت نادرة الاستخدام (${rareCredit.length})</span>
+              <span>${escapeHtml(t('rareCards', { n: rareCredit.length }))}</span>
             </span>
             <span class="${rareUsed > 0 ? 'acct-card-bal is-credit' : 'muted'}">
-              ${rareUsed > 0 ? `عليها ${moneyHtml(rareUsed)}` : moneyHtml(0)}
+              ${rareUsed > 0 ? t('otherCardsOwed', { amt: moneyHtml(rareUsed) }) : moneyHtml(0)}
             </span>
           </summary>
           <div class="acct-list">${rareCredit.map(accountRowHtml).join('')}</div>
@@ -816,25 +854,24 @@
   }
 
   function accountRowHtml(acc) {
-    const cur = escapeHtml(state.currency);
     const isCredit = acc.type === 'credit';
     const val = isCredit ? acc.used : acc.balance;
-    let subText = TYPE_LABELS[acc.type];
+    let subText = typeLabel(acc.type);
     let barHtml = '';
 
     if (isCredit) {
       if (acc.limit && acc.limit > 0) {
         const avail = round2(acc.limit - acc.used);
         const pct = Math.min(100, Math.max(0, (acc.used / acc.limit) * 100));
-        subText = `متاح ${money(avail)} من ${money(acc.limit)}`;
+        subText = t('availOfLimit', { avail: money(avail), limit: money(acc.limit) });
         barHtml = `<div class="acct-limit-bar"><span style="width:${pct}%"></span></div>`;
       } else {
-        subText = acc.used > 0 ? 'مسحوب من الكارت' : 'خالي من المديونية';
+        subText = acc.used > 0 ? t('usedOnCard') : t('noDebt');
       }
     }
 
     const payBtn = isCredit && acc.used > 0
-      ? `<button type="button" class="pay-card-btn" data-pay-card="${escapeHtml(acc.id)}">سداد</button>`
+      ? `<button type="button" class="pay-card-btn" data-pay-card="${escapeHtml(acc.id)}">${escapeHtml(t('payBtn'))}</button>`
       : '';
 
     return `
@@ -882,7 +919,7 @@
 
   /* ===== In-App Confirm Dialog ===== */
   let confirmResolver = null;
-  function askConfirm({ title, message, okText = 'تأكيد', danger = false }) {
+  function askConfirm({ title, message, okText = t('confirmBtn'), danger = false }) {
     $('#confirmTitle').textContent = title;
     $('#confirmDesc').textContent = message;
     const okBtn = $('#confirmOkBtn');
@@ -938,7 +975,7 @@
   /* ===== Expense Sheet (Add & Edit) ===== */
   function openExpenseSheet(editTx = null) {
     if (!state.accounts.length) {
-      showToast('أضف حساباً أولاً من تبويب الحسابات');
+      showToast(t('errAddAccountFirst'));
       ui.tab = 'accounts';
       render();
       openAccountSheet();
@@ -950,8 +987,8 @@
 
     const isEdit = Boolean(editTx);
     $('#expenseEditId').value = isEdit ? editTx.id : '';
-    $('#expenseSheetTitle').textContent = isEdit ? 'تعديل المصروف' : 'مصروف جديد';
-    $('#expenseSubmitBtn').textContent = isEdit ? 'حفظ التعديل' : 'حفظ المصروف';
+    $('#expenseSheetTitle').textContent = isEdit ? t('editExpenseTitle') : t('newExpenseTitle');
+    $('#expenseSubmitBtn').textContent = isEdit ? t('saveEditBtn') : t('saveExpenseBtn');
     $('#expenseDeleteBtn').hidden = !isEdit;
 
     $('#expenseAmount').value = isEdit ? String(editTx.amount) : '';
@@ -960,7 +997,7 @@
     const dt = isEdit ? new Date(editTx.date) : new Date();
     ui.expenseDateModified = false;
     $('#expenseDateInput').value = toDatetimeLocalValue(dt);
-    $('#expenseDateLabel').textContent = isEdit ? `${dateFmt.format(dt)} · ${timeFmt.format(dt)}` : 'الآن';
+    $('#expenseDateLabel').textContent = isEdit ? `${fmtDate(dt)} · ${fmtTime(dt)}` : t('nowLabel');
     $('#expenseDateDetails').open = false;
 
     const selectedAccId = isEdit
@@ -976,17 +1013,6 @@
     renderExpenseCategoryChips();
     renderRecentNoteChips();
     openSheet('expenseSheet', '#expenseAmount');
-  }
-
-  function renderExpenseCategoryChips() {
-    const box = $('#expenseCategoryChips');
-    if (!box || !AI) return;
-    box.innerHTML = AI.CATEGORIES.map((c) => `
-      <button type="button" class="chip note-chip ${c.id === ui.expenseCategory ? 'active' : ''}" data-pick-category="${escapeHtml(c.id)}">
-        <span class="cat-dot" style="background:var(${c.colorVar})"></span>
-        <span>${escapeHtml(c.label)}</span>
-      </button>
-    `).join('');
   }
 
   function renderExpenseAccountChips() {
@@ -1006,13 +1032,13 @@
 
     box.innerHTML = primary.length
       ? primary.map(makeChip).join('')
-      : '<span class="muted small">كل الحسابات مصنفة ككروت نادرة بالأسفل</span>';
+      : `<span class="muted small">${escapeHtml(t('allAccountsRare'))}</span>`;
 
     if (rare.length) {
       toggleBtn.hidden = false;
       toggleBtn.textContent = ui.showRareInExpense
-        ? 'إخفاء الكروت الأخرى'
-        : `+ كروت أخرى (${rare.length})`;
+        ? t('hideOtherCards')
+        : t('showOtherCards', { n: rare.length });
       rareBox.hidden = !ui.showRareInExpense;
       rareBox.innerHTML = rare.map(makeChip).join('');
     } else {
@@ -1020,6 +1046,17 @@
       rareBox.hidden = true;
       rareBox.innerHTML = '';
     }
+  }
+
+  function renderExpenseCategoryChips() {
+    const box = $('#expenseCategoryChips');
+    if (!box || !AI) return;
+    box.innerHTML = AI.getCategories().map((c) => `
+      <button type="button" class="chip note-chip ${c.id === ui.expenseCategory ? 'active' : ''}" data-pick-category="${escapeHtml(c.id)}">
+        <span class="cat-dot" style="background:var(${c.colorVar})"></span>
+        <span>${escapeHtml(c.label)}</span>
+      </button>
+    `).join('');
   }
 
   function renderRecentNoteChips() {
@@ -1059,7 +1096,7 @@
     $('#accountNameErr').hidden = true;
     const isEdit = Boolean(editAcc);
     $('#accountEditId').value = isEdit ? editAcc.id : '';
-    $('#accountSheetTitle').textContent = isEdit ? 'تعديل الحساب' : 'حساب جديد';
+    $('#accountSheetTitle').textContent = isEdit ? t('editAccountTitle') : t('newAccountTitle');
     $('#accountDeleteBtn').hidden = !isEdit;
 
     setAccountTypeUI(isEdit ? editAcc.type : 'bank');
@@ -1080,15 +1117,13 @@
     });
     const isTransfer = mode === 'transfer';
     $('#transferFromField').hidden = !isTransfer;
-    $('#transferToLabel').textContent = isTransfer ? 'إلى حساب' : 'في حساب';
-    $('#transferHelperNote').textContent = isTransfer
-      ? 'التحويل أو سداد الكارت ينقل الرصيد بين حساباتك ولا يزيد إجمالي مصاريف الراتب.'
-      : 'إضافة رصيد أو دخل تزيد رصيد الحساب دون التأثير على عداد المصاريف.';
+    $('#transferToLabel').textContent = isTransfer ? t('toAccountLabel') : t('intoAccountLabel');
+    $('#transferHelperNote').textContent = isTransfer ? t('transferHelper') : t('incomeHelper');
   }
 
   function populateTransferSelects(preFrom = null, preTo = null) {
     const opts = state.accounts
-      .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${TYPE_LABELS[a.type]})</option>`)
+      .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(typeLabel(a.type))})</option>`)
       .join('');
     $('#transferFromSelect').innerHTML = opts;
     $('#transferToSelect').innerHTML = opts;
@@ -1105,7 +1140,7 @@
 
   function openTransferSheet({ mode = 'transfer', editTx = null, payCardId = null } = {}) {
     if (!state.accounts.length) {
-      showToast('أضف حساباً أولاً');
+      showToast(t('errAddAccountFirst'));
       return;
     }
     if (mode === 'transfer' && state.accounts.length < 2 && !editTx) {
@@ -1116,7 +1151,7 @@
 
     const isEdit = Boolean(editTx);
     $('#transferEditId').value = isEdit ? editTx.id : '';
-    $('#transferSheetTitle').textContent = isEdit ? 'تعديل العملية' : 'تحويل أو إضافة رصيد';
+    $('#transferSheetTitle').textContent = isEdit ? t('editTxTitle') : t('transferSheetTitle');
     $('#transferDeleteBtn').hidden = !isEdit;
 
     const activeMode = isEdit ? editTx.kind : mode;
@@ -1132,7 +1167,7 @@
         || state.accounts.find((a) => a.id !== payCardId)?.id;
       populateTransferSelects(fromBank, payCardId);
       $('#transferAmount').value = card && card.used > 0 ? String(card.used) : '';
-      $('#transferNote').value = card ? `سداد ${card.name}` : '';
+      $('#transferNote').value = card ? t('payCardNote', { name: card.name }) : '';
     } else {
       populateTransferSelects();
       $('#transferAmount').value = '';
@@ -1144,8 +1179,8 @@
 
   /* ===== Settings Sheet ===== */
   function fillPaydayOptions() {
-    const opts = '<option value="">بدون تحديد</option>' +
-      Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">يوم ${i + 1}</option>`).join('');
+    const opts = `<option value="">${escapeHtml(t('paydayNone'))}</option>` +
+      Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${escapeHtml(t('paydayDay', { d: i + 1 }))}</option>`).join('');
     $$('.payday-select').forEach((sel) => {
       sel.innerHTML = opts;
     });
@@ -1154,11 +1189,12 @@
   function openSettingsSheet(scrollToGroq = false) {
     fillPaydayOptions();
     syncThemeButtons(getThemePref());
+    I18N.applyDomTranslations();
 
     if (AI) {
       $('#groqApiKeyInput').value = AI.getKey();
       $('#groqApiKeyInput').type = 'password';
-      $('#groqModelSelect').innerHTML = AI.MODELS
+      $('#groqModelSelect').innerHTML = AI.getModels()
         .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
         .join('');
       $('#groqModelSelect').value = AI.getModel();
@@ -1169,15 +1205,17 @@
     $('#salaryPaydaySelect').value = state.salary.payday ? String(state.salary.payday) : '';
 
     const bankOrCash = state.accounts.filter((a) => a.type !== 'credit');
-    const salaryOpts = '<option value="">أول حساب متاح</option>' +
+    const salaryOpts = `<option value="">${escapeHtml(t('firstAvailableAccount'))}</option>` +
       (bankOrCash.length ? bankOrCash : state.accounts)
         .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`)
         .join('');
     $('#salaryAccountSelect').innerHTML = salaryOpts;
     $('#salaryAccountSelect').value = state.salary.accountId || '';
 
-    const startText = dateFmt.format(new Date(state.cycleStart));
-    $('#cycleInfoText').textContent = `الدورة الحالية بدأت يوم ${startText} · اتصرف ${money(spentThisCycle())} ${state.currency}`;
+    $('#cycleInfoText').textContent = t('cycleInfo', {
+      date: fmtDate(new Date(state.cycleStart)),
+      spent: moneyText(spentThisCycle()),
+    });
     $('#installPwaBtn').hidden = !deferredInstallPrompt;
 
     openSheet('settingsSheet', scrollToGroq ? '#groqApiKeyInput' : undefined);
@@ -1200,32 +1238,32 @@
     const accOptions = (selId) => state.accounts
       .map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === selId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`)
       .join('');
-    const catOptions = (selId) => (AI?.CATEGORIES || [])
+    const catOptions = (selId) => (AI ? AI.getCategories() : [])
       .map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === selId ? 'selected' : ''}>${escapeHtml(c.label)}</option>`)
       .join('');
 
     box.innerHTML = ui.aiPreviewItems.map((item, idx) => `
       <div class="ai-preview-item" data-ai-idx="${idx}">
         <div class="ai-preview-top">
-          <select data-ai-kind="${idx}" aria-label="نوع العملية">
-            <option value="expense" ${item.kind === 'expense' ? 'selected' : ''}>مصروف</option>
-            <option value="transfer" ${item.kind === 'transfer' ? 'selected' : ''}>تحويل / سداد</option>
-            <option value="income" ${item.kind === 'income' ? 'selected' : ''}>إضافة رصيد</option>
+          <select data-ai-kind="${idx}" aria-label="${escapeHtml(t('accountTypeLabel'))}">
+            <option value="expense" ${item.kind === 'expense' ? 'selected' : ''}>${escapeHtml(t('kindExpense'))}</option>
+            <option value="transfer" ${item.kind === 'transfer' ? 'selected' : ''}>${escapeHtml(t('kindTransfer'))}</option>
+            <option value="income" ${item.kind === 'income' ? 'selected' : ''}>${escapeHtml(t('kindIncome'))}</option>
           </select>
-          <button type="button" class="icon-btn-sm" data-ai-remove="${idx}" aria-label="حذف السطر">${ICONS.trash}</button>
+          <button type="button" class="icon-btn-sm" data-ai-remove="${idx}" aria-label="${escapeHtml(t('deleteTxBtn'))}">${ICONS.trash}</button>
         </div>
         <div class="ai-preview-grid">
-          <input type="text" class="num" inputmode="decimal" data-ai-amount="${idx}" value="${escapeHtml(item.amount)}" placeholder="المبلغ" aria-label="المبلغ" />
-          <input type="text" dir="auto" data-ai-note="${idx}" value="${escapeHtml(item.note)}" placeholder="الوصف" aria-label="الوصف" />
+          <input type="text" class="num" inputmode="decimal" data-ai-amount="${idx}" value="${escapeHtml(item.amount)}" placeholder="${escapeHtml(t('amountLabel'))}" aria-label="${escapeHtml(t('amountLabel'))}" />
+          <input type="text" dir="auto" data-ai-note="${idx}" value="${escapeHtml(item.note)}" placeholder="${escapeHtml(t('descLabel'))}" aria-label="${escapeHtml(t('descLabel'))}" />
         </div>
         <div class="row2">
-          <select data-ai-account="${idx}" aria-label="${item.kind === 'transfer' ? 'من حساب' : 'الحساب'}">
+          <select data-ai-account="${idx}" aria-label="${escapeHtml(item.kind === 'transfer' ? t('fromAccountLabel') : t('accountFallback'))}">
             ${accOptions(item.accountId)}
           </select>
           ${item.kind === 'transfer'
-            ? `<select data-ai-to="${idx}" aria-label="إلى حساب">${accOptions(item.toAccountId || state.accounts[0]?.id)}</select>`
+            ? `<select data-ai-to="${idx}" aria-label="${escapeHtml(t('toAccountLabel'))}">${accOptions(item.toAccountId || state.accounts[0]?.id)}</select>`
             : (item.kind === 'expense'
-              ? `<select data-ai-cat="${idx}" aria-label="التصنيف">${catOptions(item.category)}</select>`
+              ? `<select data-ai-cat="${idx}" aria-label="${escapeHtml(t('categoryLabel'))}">${catOptions(item.category)}</select>`
               : '<div></div>')}
         </div>
       </div>
@@ -1238,10 +1276,10 @@
   function openOnboarding() {
     fillPaydayOptions();
     onboardRows = [
-      { id: uid(), name: 'بنك 1', type: 'bank', balance: '' },
-      { id: uid(), name: 'بنك 2', type: 'bank', balance: '' },
-      { id: uid(), name: 'كاش', type: 'cash', balance: '' },
-      { id: uid(), name: 'كريدت أساسي', type: 'credit', balance: '' },
+      { id: uid(), name: t('starterBank1'), type: 'bank', balance: '' },
+      { id: uid(), name: t('starterBank2'), type: 'bank', balance: '' },
+      { id: uid(), name: t('starterCash'), type: 'cash', balance: '' },
+      { id: uid(), name: t('starterCredit'), type: 'credit', balance: '' },
     ];
     renderOnboardRows();
     openSheet('onboardingSheet');
@@ -1251,14 +1289,14 @@
     const list = $('#onboardAccountsList');
     list.innerHTML = onboardRows.map((row, idx) => `
       <div class="onboard-row" data-row-idx="${idx}">
-        <input type="text" dir="auto" data-ob-name="${idx}" value="${escapeHtml(row.name)}" placeholder="اسم الحساب" aria-label="اسم الحساب" />
-        <select data-ob-type="${idx}" aria-label="نوع الحساب">
-          <option value="bank" ${row.type === 'bank' ? 'selected' : ''}>بنك</option>
-          <option value="cash" ${row.type === 'cash' ? 'selected' : ''}>كاش</option>
-          <option value="credit" ${row.type === 'credit' ? 'selected' : ''}>كريدت</option>
+        <input type="text" dir="auto" data-ob-name="${idx}" value="${escapeHtml(row.name)}" placeholder="${escapeHtml(t('accountNameLabel'))}" aria-label="${escapeHtml(t('accountNameLabel'))}" />
+        <select data-ob-type="${idx}" aria-label="${escapeHtml(t('accountTypeLabel'))}">
+          <option value="bank" ${row.type === 'bank' ? 'selected' : ''}>${escapeHtml(t('typeBank'))}</option>
+          <option value="cash" ${row.type === 'cash' ? 'selected' : ''}>${escapeHtml(t('typeCash'))}</option>
+          <option value="credit" ${row.type === 'credit' ? 'selected' : ''}>${escapeHtml(t('typeCreditShort'))}</option>
         </select>
-        <input type="text" class="num" inputmode="decimal" data-ob-bal="${idx}" value="${escapeHtml(row.balance)}" placeholder="${row.type === 'credit' ? 'مسحوب' : 'الرصيد'}" aria-label="المبلغ" />
-        <button type="button" class="icon-btn-sm onboard-del" data-ob-del="${idx}" aria-label="حذف السطر" ${onboardRows.length <= 1 ? 'disabled' : ''}>${ICONS.trash}</button>
+        <input type="text" class="num" inputmode="decimal" data-ob-bal="${idx}" value="${escapeHtml(row.balance)}" placeholder="${escapeHtml(row.type === 'credit' ? t('onboardPlaceholderUsed') : t('onboardPlaceholderBal'))}" aria-label="${escapeHtml(t('amountLabel'))}" />
+        <button type="button" class="icon-btn-sm onboard-del" data-ob-del="${idx}" aria-label="${escapeHtml(t('deleteAccountBtn'))}" ${onboardRows.length <= 1 ? 'disabled' : ''}>${ICONS.trash}</button>
       </div>
     `).join('');
   }
@@ -1277,17 +1315,25 @@
   }
 
   function exportCSV() {
-    const header = ['التاريخ', 'النوع', 'المبلغ', 'العملة', 'الوصف', 'من حساب', 'إلى حساب'];
-    const kindAr = { expense: 'مصروف', income: 'إضافة رصيد', transfer: 'تحويل/سداد' };
+    const header = [
+      t('csvDate'), t('csvType'), t('csvAmount'), t('csvCurrency'),
+      t('csvCategory'), t('csvNote'), t('csvFrom'), t('csvTo'),
+    ];
+    const kindMap = {
+      expense: t('kindExpense'),
+      income: t('kindIncome'),
+      transfer: t('kindTransfer'),
+    };
     const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
     const rows = [...state.transactions]
       .sort((a, b) => new Date(b.date) - new Date(a.date))
       .map((tx) => [
         tx.date,
-        kindAr[tx.kind] || tx.kind,
+        kindMap[tx.kind] || tx.kind,
         tx.amount,
-        state.currency,
+        curLabel(),
+        tx.kind === 'expense' && AI ? AI.getCategory(getTxCategory(tx)).label : '',
         tx.note || '',
         findAccount(tx.accountId)?.name || '',
         findAccount(tx.toAccountId)?.name || '',
@@ -1295,31 +1341,37 @@
 
     const csv = '\uFEFF' + [header.map(escCsv).join(','), ...rows].join('\r\n');
     downloadFile(`masrofi-transactions-${localDateKey()}.csv`, csv, 'text/csv;charset=utf-8');
-    showToast('تم تصدير ملف CSV');
+    showToast(t('msgCsvExported'));
   }
 
   /* ===== Event Bindings ===== */
   function bindEvents() {
-    // System theme watcher
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (getThemePref() === 'auto') applyTheme('auto');
       });
     }
 
-    // Header actions
+    // Header & Language actions
+    const toggleLang = () => switchLanguage(I18N.getLang() === 'ar' ? 'en' : 'ar');
+    $('#langToggleBtn').addEventListener('click', toggleLang);
+    $('#onboardLangBtn').addEventListener('click', toggleLang);
+    $$('[data-lang-pref]').forEach((btn) => {
+      btn.addEventListener('click', () => switchLanguage(btn.dataset.langPref));
+    });
+
     $('#themeToggleBtn').addEventListener('click', () => {
       const current = document.documentElement.getAttribute('data-theme');
-      const next = current === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
+      applyTheme(current === 'dark' ? 'light' : 'dark');
     });
+
     $('#settingsBtn').addEventListener('click', () => openSettingsSheet(false));
     $('#smartSetupBtn').addEventListener('click', () => openSettingsSheet(true));
 
     // Smart Bar Submit (Groq or Local Fallback)
     async function processSmartInput(text) {
       if (!state.accounts.length) {
-        showToast('أضف حساباً أولاً من تبويب الحسابات');
+        showToast(t('errAddAccountFirst'));
         ui.tab = 'accounts';
         render();
         openAccountSheet();
@@ -1337,7 +1389,7 @@
           } catch (err) {
             const msg = String(err?.message || '');
             if (msg.includes('401') || msg.toLowerCase().includes('invalid api key')) {
-              showToast('مفتاح Groq غير صحيح — راجع الإعدادات');
+              showToast(t('errGroqInvalidKey'));
               return;
             }
             result = AI.parseLocally(text, state.accounts, state.lastAccountId);
@@ -1347,13 +1399,13 @@
         }
 
         if (!result.items.length) {
-          showToast('لم أتعرف على المبلغ — اكتب مثلاً: 45 قهوة كاش');
+          showToast(t('errSmartNoAmount'));
           shake($('#smartInput'));
           return;
         }
         const badge = result.source === 'groq'
-          ? `Groq · ${(result.elapsedMs / 1000).toFixed(1)} ث`
-          : 'تحليل محلي';
+          ? t('aiGroqBadge', { sec: (result.elapsedMs / 1000).toFixed(1) })
+          : t('aiLocalBadge');
         openAiPreviewSheet(result.items, badge);
       } finally {
         sendBtn.disabled = false;
@@ -1378,19 +1430,19 @@
       ui.isRecording = false;
       $('#smartMicBtn').classList.remove('recording');
       $('#smartRecTimer').hidden = true;
-      $('#smartMicBtn').setAttribute('aria-label', 'تسجيل بالصوت');
+      $('#smartMicBtn').setAttribute('aria-label', t('smartMicAria'));
     }
 
     $('#smartMicBtn').addEventListener('click', async () => {
       if (!AI?.hasKey()) {
-        showToast('أضف مفتاح Groq في الإعدادات لتفعيل التسجيل الصوتي');
+        showToast(t('errVoiceNeedsKey'));
         openSettingsSheet(true);
         return;
       }
       if (!ui.isRecording) {
         const rec = AI.createVoiceRecorder();
         if (!rec.isSupported()) {
-          showToast('التسجيل الصوتي غير مدعوم في هذا المتصفح');
+          showToast(t('errVoiceUnsupported'));
           return;
         }
         try {
@@ -1401,7 +1453,7 @@
           $('#smartMicBtn').classList.add('recording');
           $('#smartRecTimer').hidden = false;
           $('#smartRecTimer').textContent = '0:00';
-          $('#smartMicBtn').setAttribute('aria-label', 'إيقاف التسجيل');
+          $('#smartMicBtn').setAttribute('aria-label', t('smartStopAria'));
           ui.recTimerId = setInterval(() => {
             ui.recSeconds += 1;
             const mm = Math.floor(ui.recSeconds / 60);
@@ -1410,7 +1462,7 @@
             if (ui.recSeconds >= 45) $('#smartMicBtn').click();
           }, 1000);
         } catch {
-          showToast('تعذر الوصول للميكروفون — اسمح بالإذن من المتصفح');
+          showToast(t('errMicDenied'));
         }
       } else {
         const rec = ui.voiceRecorder;
@@ -1422,13 +1474,13 @@
           const blob = await rec.stop();
           const transcript = await AI.transcribeAudioWithGroq(blob);
           if (!transcript) {
-            showToast('لم أسمع صوتاً واضحاً — حاول مرة أخرى');
+            showToast(t('errVoiceEmpty'));
             return;
           }
           $('#smartInput').value = transcript;
           await processSmartInput(transcript);
         } catch (err) {
-          showToast(`تعذر تفريغ الصوت: ${err?.message || 'خطأ غير معروف'}`);
+          showToast(t('errVoiceFailed', { msg: err?.message || '' }));
         } finally {
           sendBtn.disabled = false;
           sendBtn.classList.remove('is-loading');
@@ -1445,20 +1497,20 @@
     });
 
     $('#aiPreviewList').addEventListener('change', (e) => {
-      const t = e.target;
-      if (t.dataset.aiKind !== undefined) {
-        const item = ui.aiPreviewItems[Number(t.dataset.aiKind)];
-        item.kind = t.value;
+      const el = e.target;
+      if (el.dataset.aiKind !== undefined) {
+        const item = ui.aiPreviewItems[Number(el.dataset.aiKind)];
+        item.kind = el.value;
         if (item.kind === 'transfer' && (!item.toAccountId || item.toAccountId === item.accountId)) {
           item.toAccountId = state.accounts.find((a) => a.id !== item.accountId)?.id || item.accountId;
         }
         renderAiPreviewList();
-      } else if (t.dataset.aiAccount !== undefined) {
-        ui.aiPreviewItems[Number(t.dataset.aiAccount)].accountId = t.value;
-      } else if (t.dataset.aiTo !== undefined) {
-        ui.aiPreviewItems[Number(t.dataset.aiTo)].toAccountId = t.value;
-      } else if (t.dataset.aiCat !== undefined) {
-        ui.aiPreviewItems[Number(t.dataset.aiCat)].category = t.value;
+      } else if (el.dataset.aiAccount !== undefined) {
+        ui.aiPreviewItems[Number(el.dataset.aiAccount)].accountId = el.value;
+      } else if (el.dataset.aiTo !== undefined) {
+        ui.aiPreviewItems[Number(el.dataset.aiTo)].toAccountId = el.value;
+      } else if (el.dataset.aiCat !== undefined) {
+        ui.aiPreviewItems[Number(el.dataset.aiCat)].category = el.value;
       }
     });
 
@@ -1477,11 +1529,11 @@
         const row = ui.aiPreviewItems[i];
         const amt = parseAmount(row.amount);
         if (!(amt > 0)) {
-          showToast('تأكد من أن كل المبالغ أكبر من صفر');
+          showToast(t('errAllAmountsPositive'));
           return;
         }
         if (row.kind === 'transfer' && row.accountId === row.toAccountId) {
-          showToast('اختر حسابين مختلفين للتحويل');
+          showToast(t('errSameAccount'));
           return;
         }
         committed.push({
@@ -1507,13 +1559,13 @@
       $('#smartInput').value = '';
       closeSheet($('#aiPreviewSheet'));
       const count = committed.length;
-      showToast(count > 1 ? `تم تسجيل ${count} معاملات` : 'تم تسجيل المعاملة', {
+      showToast(count > 1 ? t('msgBatchSavedMulti', { n: count }) : t('msgBatchSavedOne'), {
         restoreFn: () => {
           const ids = new Set(committed.map((c) => c.id));
           for (const tx of committed) applyTxImpact(tx, -1);
-          state.transactions = state.transactions.filter((t) => !ids.has(t.id));
+          state.transactions = state.transactions.filter((x) => !ids.has(x.id));
           save();
-          showToast('تم التراجع عن المعاملات');
+          showToast(t('msgBatchUndone'));
         },
       });
     });
@@ -1537,7 +1589,7 @@
         const targets = expensesThisCycle().filter((tx) => getTxCategory(tx) === 'other');
         if (!targets.length) return;
         batchBtn.disabled = true;
-        batchBtn.textContent = 'جاري الترتيب...';
+        batchBtn.textContent = t('batchCategorizing');
         try {
           const map = await AI.categorizeBatchWithGroq(targets);
           let updated = 0;
@@ -1548,12 +1600,12 @@
             }
           }
           save();
-          showToast(updated ? `تم تصنيف ${updated} معاملة` : 'كل المعاملات مصنفة بالفعل');
+          showToast(updated ? t('msgBatchCategorized', { n: updated }) : t('msgBatchAlreadyCategorized'));
         } catch (err) {
-          showToast(`تعذر التصنيف: ${err?.message || 'خطأ'}`);
+          showToast(t('errCategorizeFailed', { msg: err?.message || '' }));
         } finally {
           batchBtn.disabled = false;
-          batchBtn.textContent = 'رتّب بالذكاء الاصطناعي';
+          batchBtn.textContent = t('batchCategorizeBtn');
         }
       }
     });
@@ -1597,19 +1649,19 @@
       }
     });
 
-    // Home interactions (delegated)
+    // Home interactions
     $('#hero').addEventListener('click', async (e) => {
       if (e.target.closest('#heroNewCycleBtn')) {
         const ok = await askConfirm({
-          title: 'بدء دورة راتب جديدة',
-          message: 'هيبدأ عداد المصاريف من الصفر دلوقتي، مع الاحتفاظ بكل المعاملات القديمة في السجل.',
-          okText: 'بدء الدورة',
+          title: t('msgNewCycleTitle'),
+          message: t('msgNewCycleBody'),
+          okText: t('msgStartCycleOk'),
         });
         if (!ok) return;
         state.cycleStart = new Date().toISOString();
         state.cycleHandled = null;
         save();
-        showToast('بدأت دورة جديدة من الآن');
+        showToast(t('msgNewCycleStarted'));
       }
     });
 
@@ -1641,7 +1693,7 @@
             id: uid(),
             kind: 'income',
             amount: round2(state.salary.amount),
-            note: 'الراتب الشهري',
+            note: t('monthlySalaryNote'),
             accountId: acc.id,
             toAccountId: null,
             date: new Date().toISOString(),
@@ -1652,7 +1704,7 @@
         state.cycleStart = new Date().toISOString();
         state.cycleHandled = pending.key;
         save();
-        showToast('تم إضافة الراتب وبدء دورة جديدة');
+        showToast(t('msgSalaryAdded'));
       }
       if (e.target.closest('[data-dismiss-salary]')) {
         state.cycleHandled = pending.key;
@@ -1706,7 +1758,7 @@
     $('#txList').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-edit-tx]');
       if (!btn) return;
-      const tx = state.transactions.find((t) => t.id === btn.dataset.editTx);
+      const tx = state.transactions.find((x) => x.id === btn.dataset.editTx);
       if (!tx) return;
       if (tx.kind === 'expense') openExpenseSheet(tx);
       else openTransferSheet({ editTx: tx });
@@ -1759,14 +1811,14 @@
       const amtEl = $('#expenseAmount');
       const amount = parseAmount(amtEl.value);
       if (!(amount > 0)) {
-        $('#expenseAmountErr').textContent = 'اكتب مبلغاً صحيحاً أكبر من صفر';
+        $('#expenseAmountErr').textContent = t('errAmountPositive');
         $('#expenseAmountErr').hidden = false;
         shake(amtEl);
         return;
       }
       const accountId = $('#expenseAccountChips').dataset.selected;
       if (!accountId || !findAccount(accountId)) {
-        $('#expenseAccountErr').textContent = 'اختر الحساب الذي تم الصرف منه';
+        $('#expenseAccountErr').textContent = t('errPickAccount');
         $('#expenseAccountErr').hidden = false;
         return;
       }
@@ -1779,7 +1831,7 @@
         : new Date().toISOString();
 
       if (editId) {
-        const idx = state.transactions.findIndex((t) => t.id === editId);
+        const idx = state.transactions.findIndex((x) => x.id === editId);
         if (idx >= 0) {
           const oldTx = { ...state.transactions[idx] };
           applyTxImpact(oldTx, -1);
@@ -1796,7 +1848,7 @@
           state.lastAccountId = accountId;
           save();
           closeSheet($('#expenseSheet'));
-          showToast('تم تعديل المصروف');
+          showToast(t('msgExpenseUpdated'));
         }
       } else {
         const newTx = {
@@ -1814,14 +1866,14 @@
         state.lastAccountId = accountId;
         save();
         closeSheet($('#expenseSheet'));
-        showToast('تم تسجيل المصروف', {
+        showToast(t('msgExpenseSaved'), {
           restoreFn: () => {
-            const idx = state.transactions.findIndex((t) => t.id === newTx.id);
+            const idx = state.transactions.findIndex((x) => x.id === newTx.id);
             if (idx >= 0) {
               applyTxImpact(newTx, -1);
               state.transactions.splice(idx, 1);
               save();
-              showToast('تم التراجع عن المصروف');
+              showToast(t('msgExpenseUndone'));
             }
           },
         });
@@ -1830,19 +1882,19 @@
 
     $('#expenseDeleteBtn').addEventListener('click', () => {
       const editId = $('#expenseEditId').value;
-      const idx = state.transactions.findIndex((t) => t.id === editId);
+      const idx = state.transactions.findIndex((x) => x.id === editId);
       if (idx < 0) return;
       const removed = { ...state.transactions[idx] };
       applyTxImpact(removed, -1);
       state.transactions.splice(idx, 1);
       save();
       closeSheet($('#expenseSheet'));
-      showToast('تم حذف المصروف', {
+      showToast(t('msgExpenseDeleted'), {
         restoreFn: () => {
           state.transactions.splice(Math.min(idx, state.transactions.length), 0, removed);
           applyTxImpact(removed, 1);
           save();
-          showToast('تم استرجاع المصروف');
+          showToast(t('msgExpenseRestored'));
         },
       });
     });
@@ -1880,7 +1932,7 @@
       const nameEl = $('#accountNameInput');
       const name = nameEl.value.trim();
       if (!name) {
-        $('#accountNameErr').textContent = 'اكتب اسم الحساب';
+        $('#accountNameErr').textContent = t('errAccountName');
         $('#accountNameErr').hidden = false;
         shake(nameEl);
         return;
@@ -1916,10 +1968,10 @@
       if (editId) {
         const acc = findAccount(editId);
         if (acc) Object.assign(acc, accData);
-        showToast('تم تحديث الحساب');
+        showToast(t('msgAccountUpdated'));
       } else {
         state.accounts.push({ id: uid(), ...accData });
-        showToast('تم إضافة الحساب');
+        showToast(t('msgAccountAdded'));
       }
       save();
       closeSheet($('#accountSheet'));
@@ -1929,25 +1981,23 @@
       const id = $('#accountEditId').value;
       const acc = findAccount(id);
       if (!acc) return;
-      const linked = state.transactions.filter((t) => t.accountId === id || t.toAccountId === id).length;
+      const linked = state.transactions.filter((x) => x.accountId === id || x.toAccountId === id).length;
       const ok = await askConfirm({
-        title: `حذف «${acc.name}»`,
-        message: linked
-          ? `الحساب ده مرتبط بـ ${linked} معاملة. عند حذفه، المعاملات دي هتتحذف من السجل.`
-          : 'هل أنت متأكد من حذف هذا الحساب؟',
-        okText: 'حذف الحساب',
+        title: t('msgDeleteAccountTitle', { name: acc.name }),
+        message: linked ? t('msgDeleteAccountLinked', { n: linked }) : t('msgDeleteAccountConfirm'),
+        okText: t('deleteAccountBtn'),
         danger: true,
       });
       if (!ok) return;
 
       state.accounts = state.accounts.filter((a) => a.id !== id);
-      state.transactions = state.transactions.filter((t) => t.accountId !== id && t.toAccountId !== id);
+      state.transactions = state.transactions.filter((x) => x.accountId !== id && x.toAccountId !== id);
       if (state.salary.accountId === id) state.salary.accountId = null;
       if (state.lastAccountId === id) state.lastAccountId = null;
       if (ui.filterAccountId === id) ui.filterAccountId = null;
       save();
       closeSheet($('#accountSheet'));
-      showToast('تم حذف الحساب');
+      showToast(t('msgAccountDeleted'));
     });
 
     // Transfer / Income Sheet Events
@@ -1963,7 +2013,7 @@
       const amtEl = $('#transferAmount');
       const amount = parseAmount(amtEl.value);
       if (!(amount > 0)) {
-        $('#transferAmountErr').textContent = 'اكتب مبلغاً صحيحاً أكبر من صفر';
+        $('#transferAmountErr').textContent = t('errAmountPositive');
         $('#transferAmountErr').hidden = false;
         shake(amtEl);
         return;
@@ -1974,7 +2024,7 @@
       const toId = $('#transferToSelect').value;
 
       if (mode === 'transfer' && fromId === toId) {
-        $('#transferAccountsErr').textContent = 'اختر حسابين مختلفين للتحويل';
+        $('#transferAccountsErr').textContent = t('errSameAccount');
         $('#transferAccountsErr').hidden = false;
         return;
       }
@@ -1991,7 +2041,7 @@
       };
 
       if (editId) {
-        const idx = state.transactions.findIndex((t) => t.id === editId);
+        const idx = state.transactions.findIndex((x) => x.id === editId);
         if (idx >= 0) {
           const oldTx = { ...state.transactions[idx] };
           applyTxImpact(oldTx, -1);
@@ -2000,7 +2050,7 @@
           applyTxImpact(updated, 1);
           save();
           closeSheet($('#transferSheet'));
-          showToast('تم تعديل العملية');
+          showToast(t('msgTxUpdated'));
         }
       } else {
         const newTx = {
@@ -2012,25 +2062,25 @@
         applyTxImpact(newTx, 1);
         save();
         closeSheet($('#transferSheet'));
-        showToast(mode === 'transfer' ? 'تم التحويل بنجاح' : 'تم إضافة الرصيد');
+        showToast(mode === 'transfer' ? t('msgTransferDone') : t('msgIncomeDone'));
       }
     });
 
     $('#transferDeleteBtn').addEventListener('click', () => {
       const editId = $('#transferEditId').value;
-      const idx = state.transactions.findIndex((t) => t.id === editId);
+      const idx = state.transactions.findIndex((x) => x.id === editId);
       if (idx < 0) return;
       const removed = { ...state.transactions[idx] };
       applyTxImpact(removed, -1);
       state.transactions.splice(idx, 1);
       save();
       closeSheet($('#transferSheet'));
-      showToast('تم حذف العملية', {
+      showToast(t('msgTxDeleted'), {
         restoreFn: () => {
           state.transactions.splice(Math.min(idx, state.transactions.length), 0, removed);
           applyTxImpact(removed, 1);
           save();
-          showToast('تم استرجاع العملية');
+          showToast(t('msgTxRestored'));
         },
       });
     });
@@ -2054,8 +2104,8 @@
       const status = $('#groqStatusText');
       status.hidden = false;
       status.className = 'groq-status small is-ok';
-      status.textContent = AI.hasKey() ? 'تم حفظ مفتاح Groq على جهازك' : 'تم مسح المفتاح';
-      showToast(AI.hasKey() ? 'تم حفظ إعدادات Groq' : 'تم مسح مفتاح Groq');
+      status.textContent = AI.hasKey() ? t('msgGroqSaved') : t('msgGroqCleared');
+      showToast(AI.hasKey() ? t('msgGroqToastSaved') : t('msgGroqToastCleared'));
     });
 
     $('#testGroqBtn').addEventListener('click', async () => {
@@ -2068,7 +2118,7 @@
       btn.disabled = true;
       status.hidden = false;
       status.className = 'groq-status small';
-      status.textContent = 'جاري اختبار الاتصال بـ Groq...';
+      status.textContent = t('msgGroqTesting');
 
       const res = await AI.testGroqConnection(key, model);
       btn.disabled = false;
@@ -2078,10 +2128,10 @@
         renderSmartBarHint();
         renderSpendingBreakdown();
         status.className = 'groq-status small is-ok';
-        status.textContent = `الاتصال شغال بنجاح (${(res.elapsedMs / 1000).toFixed(2)} ثانية) — تم الحفظ`;
+        status.textContent = t('msgGroqOk', { sec: (res.elapsedMs / 1000).toFixed(2) });
       } else {
         status.className = 'groq-status small is-err';
-        status.textContent = `فشل الاتصال: ${res.error}`;
+        status.textContent = t('msgGroqFail', { msg: res.error });
       }
     });
 
@@ -2091,21 +2141,21 @@
       state.salary.payday = Number($('#salaryPaydaySelect').value) || null;
       state.salary.accountId = $('#salaryAccountSelect').value || null;
       save();
-      showToast('تم حفظ إعدادات الراتب');
+      showToast(t('msgSalarySaved'));
     });
 
     $('#newCycleBtn').addEventListener('click', async () => {
       const ok = await askConfirm({
-        title: 'بدء دورة جديدة',
-        message: 'هيبدأ حساب المصاريف من الصفر من الآن، والمعاملات السابقة هتفضل محفوظة في السجل.',
-        okText: 'بدء الدورة',
+        title: t('msgNewCycleTitle'),
+        message: t('msgNewCycleBody'),
+        okText: t('msgStartCycleOk'),
       });
       if (!ok) return;
       state.cycleStart = new Date().toISOString();
       state.cycleHandled = null;
       save();
       closeSheet($('#settingsSheet'));
-      showToast('بدأت دورة جديدة');
+      showToast(t('msgNewCycleStarted'));
     });
 
     $('#exportJsonBtn').addEventListener('click', () => {
@@ -2114,7 +2164,7 @@
         JSON.stringify(state, null, 2),
         'application/json'
       );
-      showToast('تم تنزيل النسخة الاحتياطية');
+      showToast(t('msgJsonExported'));
     });
 
     $('#exportCsvBtn').addEventListener('click', exportCSV);
@@ -2128,9 +2178,9 @@
         const data = JSON.parse(await file.text());
         if (!Array.isArray(data.accounts)) throw new Error('invalid');
         const ok = await askConfirm({
-          title: 'استيراد نسخة احتياطية',
-          message: 'هيتم استبدال البيانات الحالية بالنسخة المختارة.',
-          okText: 'استبدال البيانات',
+          title: t('msgImportTitle'),
+          message: t('msgImportBody'),
+          okText: t('msgImportOk'),
           danger: true,
         });
         if (!ok) return;
@@ -2153,17 +2203,17 @@
         }
         save();
         closeSheet($('#settingsSheet'));
-        showToast('تم استرجاع النسخة الاحتياطية');
+        showToast(t('msgImportDone'));
       } catch {
-        showToast('الملف المختار غير صالح');
+        showToast(t('errInvalidFile'));
       }
     });
 
     $('#resetDataBtn').addEventListener('click', async () => {
       const ok = await askConfirm({
-        title: 'مسح كل البيانات',
-        message: 'سيتم حذف جميع الحسابات والمعاملات والإعدادات نهائياً من هذا الجهاز.',
-        okText: 'مسح الكل',
+        title: t('msgResetTitle'),
+        message: t('msgResetBody'),
+        okText: t('msgResetOk'),
         danger: true,
       });
       if (!ok) return;
@@ -2219,7 +2269,7 @@
         const hasAmt = Number.isFinite(rawBal) && rawBal !== 0;
         if (!name && !hasAmt) continue;
         const val = Number.isFinite(rawBal) ? round2(rawBal) : 0;
-        const label = name || TYPE_LABELS[row.type];
+        const label = name || typeLabel(row.type);
         if (row.type === 'credit') {
           accounts.push(normalizeAccount({ id: uid(), name: label, type: 'credit', used: val, rare: false }));
         } else {
@@ -2228,7 +2278,7 @@
       }
 
       if (!accounts.length) {
-        accounts.push(normalizeAccount({ id: uid(), name: 'كاش', type: 'cash', balance: 0 }));
+        accounts.push(normalizeAccount({ id: uid(), name: t('starterCash'), type: 'cash', balance: 0 }));
       }
 
       const salAmt = parseAmount($('#onboardSalaryInput').value);
@@ -2239,7 +2289,7 @@
       state = {
         ...defaultState(),
         onboarded: true,
-        currency: state.currency,
+        currency: CURRENCY,
         accounts,
         salary: { amount: salary, payday, accountId: firstLiquid },
         cycleStart: new Date().toISOString(),
@@ -2247,7 +2297,7 @@
       };
       save();
       closeSheet($('#onboardingSheet'));
-      showToast('تم إعداد المحفظة بنجاح');
+      showToast(t('msgOnboardDone'));
     });
 
     // PWA install prompt
@@ -2260,6 +2310,8 @@
 
   /* ===== Init ===== */
   function init() {
+    I18N.applyDocLang();
+    I18N.applyDomTranslations();
     applyTheme(getThemePref());
     fillPaydayOptions();
     bindEvents();

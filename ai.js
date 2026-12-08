@@ -14,10 +14,10 @@
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
   const MODELS = [
-    { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (الأسرع — ممتاز للعربي)' },
-    { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (سريع ومتوازن)' },
-    { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (أعلى دقة)' },
-    { id: 'allam-2-7b', label: 'ALLaM 2 7B (عربي خفيف)' },
+    { id: 'qwen/qwen3.8-27b', labelKey: 'model_qwen', label: 'Qwen 3.8 27B' },
+    { id: 'openai/gpt-oss-20b', labelKey: 'model_gpt20', label: 'GPT-OSS 20B' },
+    { id: 'openai/gpt-oss-120b', labelKey: 'model_gpt120', label: 'GPT-OSS 120B' },
+    { id: 'allam-2-7b', labelKey: 'model_allam', label: 'ALLaM 2 7B' },
   ];
 
   const CATEGORIES = [
@@ -32,6 +32,15 @@
   ];
 
   const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+  const tr = (key, fallback) => (window.MasrofiI18n ? window.MasrofiI18n.t(key) : fallback);
+
+  function getCategories() {
+    return CATEGORIES.map((c) => ({ ...c, label: tr(`cat_${c.id}`, c.label) }));
+  }
+
+  function getModels() {
+    return MODELS.map((m) => ({ ...m, label: tr(m.labelKey, m.label) }));
+  }
 
   const CATEGORY_KEYWORDS = [
     {
@@ -111,7 +120,8 @@
   }
 
   function getCategory(id) {
-    return CATEGORY_MAP[id] || CATEGORY_MAP.other;
+    const base = CATEGORY_MAP[id] || CATEGORY_MAP.other;
+    return { ...base, label: tr(`cat_${base.id}`, base.label) };
   }
 
   function inferCategoryLocal(note) {
@@ -467,7 +477,7 @@
   async function testGroqConnection(apiKey, model) {
     const key = String(apiKey || getKey()).trim();
     const mod = String(model || getModel()).trim() || DEFAULT_MODEL;
-    if (!key) return { ok: false, error: 'أدخل مفتاح Groq أولاً' };
+    if (!key) return { ok: false, error: tr('errEnterGroqKey', 'أدخل مفتاح Groq أولاً') };
 
     const t0 = performance.now();
     const controller = new AbortController();
@@ -493,7 +503,12 @@
       }
       return { ok: true, elapsedMs: Math.round(performance.now() - t0), model: mod };
     } catch (err) {
-      return { ok: false, error: err?.name === 'AbortError' ? 'انتهت مهلة الاتصال' : (err?.message || 'فشل الاتصال') };
+      return {
+        ok: false,
+        error: err?.name === 'AbortError'
+          ? tr('errTimeout', 'انتهت مهلة الاتصال')
+          : (err?.message || tr('errConnFailed', 'فشل الاتصال')),
+      };
     } finally {
       clearTimeout(timer);
     }
@@ -566,6 +581,8 @@
     MODELS,
     CATEGORIES,
     DEFAULT_MODEL,
+    getModels,
+    getCategories,
     getKey,
     setKey,
     getModel,

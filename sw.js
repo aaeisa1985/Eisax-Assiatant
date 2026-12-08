@@ -1,10 +1,11 @@
 /* مصروفي — Service Worker */
-const CACHE = 'masrofi-v5';
+const CACHE = 'masrofi-v6';
 const ASSETS = [
   './',
   './index.html',
   './tokens.css',
   './styles.css',
+  './i18n.js',
   './ai.js',
   './app.js',
   './manifest.webmanifest',
