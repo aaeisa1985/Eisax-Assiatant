@@ -1,0 +1,51 @@
+name: Deploy ei-assist to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ei-assist-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://ei-assist.pages.dev/
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare public site
+        run: |
+          mkdir -p public
+          git archive HEAD -- ai.js app.js i18n.js index.html manifest.webmanifest styles.css sw.js tokens.css icons | tar -x -C public
+          printf '%s\n' "$GITHUB_SHA" > public/revision.txt
+
+      - name: Deploy to production
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 8a748200883a01572f0915a6c54ddbec
+          wranglerVersion: '4.172.1'
+          command: pages deploy public --project-name=ei-assist --branch=main --commit-hash=${{ github.sha }}
+
+      - name: Verify deployed commit on the public domain
+        run: |
+          for attempt in {1..24}; do
+            if [[ "$(curl -fsSL --max-time 10 "https://ei-assist.pages.dev/revision.txt?commit=$GITHUB_SHA")" == "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The production domain did not serve commit $GITHUB_SHA"
+          exit 1
