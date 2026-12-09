@@ -437,16 +437,14 @@
     const salary = Number(state.salary.amount) || 0;
     const pct = salary > 0 ? Math.min(100, Math.max(0, (spent / salary) * 100)) : 0;
     const over = salary > 0 && spent > salary;
-    const startLabel = fmtDate(new Date(state.cycleStart));
 
     $('#hero').innerHTML = `
       <div class="hero-card">
         <div class="hero-top">
-          <span class="hero-cycle-label">${escapeHtml(t('sinceDate', { date: startLabel }))}</span>
+          <p class="hero-main-label">${escapeHtml(t('netRemainingLabel'))}</p>
           <button type="button" class="hero-cycle-btn" id="heroNewCycleBtn">${escapeHtml(t('newCycleBtn'))}</button>
         </div>
 
-        <p class="hero-main-label">${escapeHtml(t('netRemainingLabel'))}</p>
         <div class="hero-amount-row">
           <p class="hero-amount num ${net < 0 ? 'negative' : ''}">${money(net)}</p>
           <span class="hero-currency">${cur}</span>

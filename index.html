@@ -95,7 +95,10 @@
               <span data-i18n="smartSetupHint">اربط مفتاح Groq المجاني للتسجيل بالصوت ورسائل البنك</span>
               <button type="button" class="link-btn" id="smartSetupBtn" data-i18n="smartSetupBtn">إعداد الآن</button>
             </div>
-            <p id="smartCloudHint" class="muted small" data-i18n="groqDataHint" hidden>عند التحليل، يُرسل النص أو رسالة البنك إلى Groq مع أسماء الحسابات وأنواعها ومعرّفاتها. عند التسجيل الصوتي، يُرسل الصوت للتفريغ ثم يُحلّل النص.</p>
+            <details id="smartCloudHint" class="cloud-notice" hidden>
+              <summary data-i18n="groqNoticeSummary">يُرسل النص وبيانات الحسابات إلى Groq</summary>
+              <p data-i18n="groqDataHint">عند التحليل، يُرسل النص أو رسالة البنك إلى Groq مع أسماء الحسابات وأنواعها ومعرّفاتها. عند التسجيل الصوتي، يُرسل الصوت للتفريغ ثم يُحلّل النص.</p>
+            </details>
           </form>
         </section>
 

@@ -187,16 +187,17 @@ main {
 
 /* ===== Summary Hero Card ===== */
 .hero-card {
-  background: var(--surface-1);
+  background: linear-gradient(112deg, #103b39, #14534e);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  padding: var(--space-4);
+  --hero-inset: var(--space-4);
+  padding: var(--hero-inset) var(--hero-inset) 0;
   box-shadow: var(--shadow-1);
 }
 
 @media (min-width: 440px) {
   .hero-card {
-    padding: var(--space-5);
+    --hero-inset: var(--space-5);
   }
 }
 
@@ -208,16 +209,10 @@ main {
   margin-bottom: var(--space-3);
 }
 
-.hero-cycle-label {
-  font-size: var(--fs-12);
-  font-weight: var(--fw-medium);
-  color: var(--text-2);
-}
-
 .hero-cycle-btn {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-2);
+  border: 1px solid #ffffff50;
+  background: transparent;
+  color: #edfffb;
   border-radius: var(--radius-full);
   padding: var(--space-1) var(--space-3);
   min-height: 30px;
@@ -227,15 +222,14 @@ main {
 }
 
 .hero-cycle-btn:hover {
-  background: var(--surface-3);
-  color: var(--text-1);
+  background: #ffffff18;
 }
 
 .hero-main-label {
   margin: 0;
   font-size: var(--fs-13);
   font-weight: var(--fw-medium);
-  color: var(--text-2);
+  color: #e1f5ee;
 }
 
 .hero-amount-row {
@@ -248,21 +242,21 @@ main {
 
 .hero-amount {
   margin: 0;
-  font-size: var(--fs-36);
+  font-size: clamp(36px, 10vw, 50px);
   font-weight: var(--fw-bold);
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: var(--text-1);
+  color: white;
 }
 
 .hero-amount.negative {
-  color: var(--down);
+  color: #ffc5cc;
 }
 
 .hero-currency {
   font-size: var(--fs-16);
   font-weight: var(--fw-semibold);
-  color: var(--text-2);
+  color: #d3e9e3;
 }
 
 .hero-progress-wrap {
@@ -272,7 +266,7 @@ main {
 .hero-progress {
   height: 6px;
   border-radius: var(--radius-full);
-  background: var(--surface-2);
+  background: #ffffff30;
   overflow: hidden;
 }
 
@@ -280,7 +274,7 @@ main {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: #9ae6ce;
   transition: width var(--dur-base) var(--ease-out);
 }
 
@@ -294,7 +288,7 @@ main {
   gap: var(--space-2);
   margin-top: var(--space-2);
   font-size: var(--fs-12);
-  color: var(--text-3);
+  color: #d3e9e3;
 }
 
 .hero-stats {
@@ -302,8 +296,10 @@ main {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
+  margin-inline: calc(-1 * var(--hero-inset));
+  padding: var(--space-3) var(--hero-inset);
+  background: var(--surface-1);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 
 .hero-stat {
@@ -354,6 +350,40 @@ main {
 }
 
 /* ===== Home Accounts Strip ===== */
+#homeAccounts .chips-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: visible;
+}
+
+#homeAccounts .acct-chip {
+  min-width: 0;
+  box-shadow: none;
+}
+
+#homeAccounts .acct-chip-name,
+#homeAccounts .acct-chip-val {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cloud-notice {
+  border-top: 1px solid var(--border);
+  margin: var(--space-2) var(--space-1) 0;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.cloud-notice summary {
+  cursor: pointer;
+  padding: var(--space-2) var(--space-1) var(--space-1);
+}
+
+.cloud-notice p {
+  margin: var(--space-1);
+  line-height: 1.6;
+}
+
 .chips-row {
   display: flex;
   gap: var(--space-2);
