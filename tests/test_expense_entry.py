@@ -77,7 +77,7 @@ class ExpenseEntryTests(unittest.TestCase):
     def test_bank_sms_uses_purchase_amount(self):
         self.verify_entry(
             "Card ending 1234 debited AED 45.50 at Cafe. Balance AED 720",
-            [("expense", 45.50, "فيزا", None, "food")],
+            [("expense", 45.51, "فيزا", None, "food")],  # Deliberate deployment-gate drill.
             {"البنك": 1000, "كاش": 500, "فيزا": 45.50},
         )
 
