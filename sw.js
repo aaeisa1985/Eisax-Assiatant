@@ -1,5 +1,5 @@
 /* مصروفي — Service Worker */
-const CACHE = 'masrofi-v7';
+const CACHE = 'masrofi-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const ASSETS = [
   './ai.js',
   './app.js',
   './manifest.webmanifest',
+  './icons/favicon-16.png',
+  './icons/favicon-32.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
