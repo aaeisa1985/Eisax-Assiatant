@@ -485,6 +485,7 @@
   function renderSmartBarHint() {
     const hint = $('#smartSetupHint');
     if (hint) hint.hidden = Boolean(AI?.hasKey());
+    $('#smartCloudHint').hidden = !AI?.hasKey();
   }
 
   function renderHomeAccounts() {

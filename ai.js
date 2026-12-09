@@ -182,7 +182,7 @@
     );
   }
 
-  function matchAccountFromText(clause, accounts, lastAccountId) {
+  function matchAccountFromText(clause, accounts, lastAccountId, allowDefault = true) {
     const lower = clause.toLowerCase();
     // 1. Exact or longest substring match on account names
     const sorted = [...accounts].sort((a, b) => b.name.length - a.name.length);
@@ -203,7 +203,7 @@
       const bank = accounts.find((a) => a.type === 'bank');
       if (bank) return bank;
     }
-    return defaultAccountFor(accounts, lastAccountId);
+    return allowDefault ? defaultAccountFor(accounts, lastAccountId) : null;
   }
 
   function sanitizeParsedItems(rawItems, accounts, lastAccountId) {
@@ -248,53 +248,92 @@
     return out;
   }
 
+  const NUMBER = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?`;
+  const CURRENCY = String.raw`(?:AED|DHS?|درهم|د\.?\s?إ\.?)`;
+  const bankAlert = /\b(?:debited|credited|ending|balance|available credit|card purchase|card\s+[x*]*\d+)\b|رصيد|المنتهي|بطاق\S*\s+[*x]*\d|تم (?:خصم|إيداع)/i;
+
+  function transactionAmount(clause) {
+    if (!bankAlert.test(clause)) return clause.match(new RegExp(NUMBER))?.[0];
+    // Remove balance fields even when they precede the transaction amount.
+    const detail = clause.replace(new RegExp(
+      String.raw`(?:available\s+(?:balance|credit)|(?:current\s+)?balance|(?:avl\.?\s*)?bal\b\.?|(?:ال)?رصيد(?:ك|\s+المتاح)?)\s*(?:is|هو)?\s*[:=]?\s*(?:${CURRENCY}\s*)?${NUMBER}(?:\s*${CURRENCY})?`, 'gi'), ' ');
+    const marked = detail.match(new RegExp(`${CURRENCY}\\s*(${NUMBER})`, 'i'))
+      || detail.match(new RegExp(`(${NUMBER})\\s*${CURRENCY}`, 'i'));
+    return marked?.[1];
+  }
+
+  function splitPurchases(line) {
+    if (bankAlert.test(line)) return [line];
+    const parts = line.split(/\s+و\s*(?=[\p{L}\d])/u);
+    const clauses = [];
+    let current = parts.shift();
+    for (const part of parts) {
+      if (/\d/.test(current) && /\d/.test(part)) {
+        clauses.push(current);
+        current = part;
+      } else {
+        current += ' و' + part;
+      }
+    }
+    return [...clauses, current];
+  }
+
   /* ===== Local Smart Parser Fallback (Offline / No API Key) ===== */
   function parseLocally(text, accounts, lastAccountId) {
     const t0 = performance.now();
-    const normalized = normalizeDigits(text).trim();
+    const normalized = normalizeDigits(text).replace(/٫/g, '.').replace(/٬/g, ',').trim();
     if (!normalized || !accounts.length) {
       return { items: [], source: 'local', elapsedMs: Math.round(performance.now() - t0) };
     }
 
     // Split multi-item entries on newlines, " + ", or " و " followed by text/digits
     const clauses = normalized
-      .split(/\r?\n+|\s*\+\s*|\s+و\s+(?=[^\n]*\d)/g)
+      .split(/\r?\n+|\s*\+\s*/g)
+      .flatMap(splitPurchases)
       .map((s) => s.trim())
       .filter(Boolean);
 
     const items = [];
     for (const clause of clauses) {
       // Match numbers like 1,200.50 or 280.5 or 35
-      const numMatch = clause.match(/(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/);
-      if (!numMatch) continue;
-      const amt = round2(Number(numMatch[0].replace(/,/g, '')));
+      const amountText = transactionAmount(clause);
+      if (!amountText) continue;
+      const amt = round2(Number(amountText.replace(/,/g, '')));
       if (!(amt > 0)) continue;
 
       const lower = clause.toLowerCase();
-      const isTransfer = /سداد|تسديد|تحويل من|سحب atm|pay card|transfer/.test(lower) && accounts.length >= 2;
-      const isIncome = !isTransfer && /استلمت|نزل الراتب|مرتب|مكافأة|مكافاه|refund|cashback|salary|received/.test(lower);
+      const isTransfer = /سداد|تسديد|تحويل|حولت|حوّلت|سحب atm|pay card|transfer/.test(lower);
+      const isIncome = !isTransfer && /استلمت|نزل الراتب|مرتب|مكافأة|مكافاه|إيداع|credited|refund|cashback|salary|received/.test(lower);
 
       let kind = 'expense';
       let account = matchAccountFromText(clause, accounts, lastAccountId);
       let toAccount = null;
 
       if (isTransfer) {
+        if (accounts.length < 2) continue;
         kind = 'transfer';
-        const fromBank = accounts.find((a) => (a.type === 'bank' || a.type === 'cash') && lower.includes(a.name.toLowerCase()))
-          || accounts.find((a) => a.type === 'bank')
-          || accounts[0];
-        const toCredit = accounts.find((a) => a.id !== fromBank.id && lower.includes(a.name.toLowerCase()))
-          || accounts.find((a) => a.id !== fromBank.id && a.type === 'credit')
-          || accounts.find((a) => a.id !== fromBank.id);
-        account = fromBank;
-        toAccount = toCredit;
+        const direction = lower.match(/(?:من\s+|\bfrom\s+|\btransfer\s+|تحويل\s+|حوّ?لت\s+)(.+?)\s+(?:[إا]لى\s+|لـ?\s*|\bto\s+)(.+)/);
+        if (direction) {
+          account = matchAccountFromText(direction[1], accounts, null, false);
+          toAccount = matchAccountFromText(direction[2], accounts, null, false);
+          if (!account || !toAccount || account.id === toAccount.id) continue;
+        } else {
+          const withdrawal = /سحب atm/i.test(lower);
+          if (!withdrawal && !/سداد|تسديد|pay card/.test(lower)) continue;
+          const destinationType = withdrawal ? 'cash' : 'credit';
+          const sources = accounts.filter((a) => a.type === 'bank' || (!withdrawal && a.type === 'cash'));
+          const destinations = accounts.filter((a) => a.type === destinationType);
+          account = matchAccountFromText(lower, sources, null, false) || sources[0];
+          toAccount = matchAccountFromText(lower, destinations, null, false) || destinations[0];
+          if (!account || !toAccount) continue;
+        }
       } else if (isIncome) {
         kind = 'income';
       }
 
       // Build concise note
       let note = clause
-        .replace(numMatch[0], ' ')
+        .replace(amountText, ' ')
         .replace(/\b(aed|dhs|dirhams?|in|at|on|from|using|by|with)\b/gi, ' ')
         .replace(/(?:درهم|د\.إ|دفعت|صرفت|بـ|من|على|في|عشان)/g, ' ')
         .replace(/\s+/g, ' ')

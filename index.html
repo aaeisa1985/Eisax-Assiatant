@@ -94,6 +94,7 @@
               <span data-i18n="smartSetupHint">اربط مفتاح Groq المجاني للتسجيل بالصوت ورسائل البنك</span>
               <button type="button" class="link-btn" id="smartSetupBtn" data-i18n="smartSetupBtn">إعداد الآن</button>
             </div>
+            <p id="smartCloudHint" class="muted small" data-i18n="groqDataHint" hidden>عند التحليل، يُرسل النص أو رسالة البنك إلى Groq مع أسماء الحسابات وأنواعها ومعرّفاتها. عند التسجيل الصوتي، يُرسل الصوت للتفريغ ثم يُحلّل النص.</p>
           </form>
         </section>
 
@@ -420,8 +421,9 @@
             <button type="button" class="soft-btn" id="testGroqBtn" data-i18n="testGroqBtn">اختبار الاتصال</button>
           </div>
           <p id="groqStatusText" class="groq-status muted small" hidden></p>
+          <p class="muted small" data-i18n="groqDataHint">عند التحليل، يُرسل النص أو رسالة البنك إلى Groq مع أسماء الحسابات وأنواعها ومعرّفاتها. عند التسجيل الصوتي، يُرسل الصوت للتفريغ ثم يُحلّل النص.</p>
           <p class="muted small install-hint">
-            <span data-i18n="groqPrivacyHint">المفتاح يُحفظ على جهازك فقط ولا يدخل في النسخة الاحتياطية. تقدر تطلعه مجاناً من</span>
+            <span data-i18n="groqPrivacyHint">عند التصنيف الجماعي، تُرسل أوصاف المصروفات ومبالغها ومعرّفاتها. يُستخدم مفتاحك لمصادقة الطلبات ويُستبعد من النسخ الاحتياطية. احصل على مفتاح من</span>
             <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="ext-link" dir="ltr">console.groq.com/keys</a>.
           </p>
         </section>
